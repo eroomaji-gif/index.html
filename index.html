@@ -934,8 +934,10 @@ const imgNat=u=>new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i.natural
 const mkPart=(k,src,nat)=>{const p=M.parts.find(x=>x.k===k);return{src,x:p.x,y:p.y,w:p.w,h:+(p.w*CAN_AR*nat).toFixed(3),ox:p.ox,oy:p.oy}};
 
 /* รายการฝั่งแอดมิน (แบบเบา ไม่ดึง char_data) · ข้ามรายการที่ลบแบบซ่อนไว้แล้ว */
-async function adminItems(isChar){
-  const run=cols=>{let q=sb.from('cg_items').select(cols);q=isChar?q.eq('slot','character').order('id'):q.neq('slot','character').order('slot').order('id');return q};
+async function adminItems(kind){   /* kind: false=ไอเทม (ไม่รวมเอฟเฟกต์) · true=ตัวละคร · 'fx'=เอฟเฟกต์ */
+  const isChar=kind===true;
+  const run=cols=>{let q=sb.from('cg_items').select(cols);
+    q=isChar?q.eq('slot','character').order('id'):kind==='fx'?q.eq('slot','effect').order('id'):q.not('slot','in','(character,effect)').order('slot').order('id');return q};
   const cols=ICOLS+(isChar?',rarity:char_data->>rarity':',fxt:char_data->>type');
   let r=await run(cols+',deleted');if(r.error)r=await run(cols);
   return(r.data||[]).filter(x=>!x.deleted)}
@@ -946,21 +948,19 @@ async function softDelete(id){
   if(r.error)throw new Error(r.error.message)}
 async function drawAdmin(){
   const st=sheetEl.scrollTop,sig=admTab+':'+((edit&&edit.id)||0);
-  const tabs=[['items','ไอเทม'],['ch','ตัวละคร'],['pk','แพ็กคริสตัล'],['qs','เควส'],['ord','ออเดอร์']];
+  const tabs=[['items','ไอเทม'],['fx','เอฟเฟกต์'],['ch','ตัวละคร'],['pk','แพ็กคริสตัล'],['qs','เควส'],['ord','ออเดอร์']];
   let body='';
   if(admTab==='items'){
     const all=await AC('items',()=>adminItems(false));
     const e=edit||{slot:'hat',name:'',price:0,gender:'any',anchor:'head',ox:0,oy:0,sc:100,z:ZDEF.hat,active:true,sort:0};
     body=`<div class="row" style="flex-direction:column;align-items:stretch"><b>${e.id?'แก้ไขไอเทม #'+e.id:'เพิ่มไอเทมใหม่'}</b>
     <input class="fld" id="f_name" placeholder="ชื่อไอเทม" value="${esc(e.name)}">
-    <select class="fld" id="f_slot">${ISLOTS.map(k=>`<option value="${k}" ${k===e.slot?'selected':''}>${SLOTS[k]}</option>`).join('')}</select>
+    <select class="fld" id="f_slot">${ISLOTS.filter(k=>k!=='effect').map(k=>`<option value="${k}" ${k===e.slot?'selected':''}>${SLOTS[k]}</option>`).join('')}</select>
     <div class="lbl"><span>ใส่ได้กับตัวละคร</span></div>
     <select class="fld" id="f_gender">${Object.keys(GEN).map(k=>`<option value="${k}" ${k===(e.gender||'any')?'selected':''}>${k==='any'?'ทุกเพศ':'ชุด'+GEN[k]}</option>`).join('')}</select>
     <input class="fld" id="f_price" type="number" min="0" placeholder="ราคา (คริสตัล)" value="${e.price}">
     <input class="fld" id="f_file" type="file">
-    <p class="mut" style="margin:0">รูปไอเทม (ไฟล์ภาพจากเครื่อง) ${e.slot==='effect'?'· ถ้านำเข้าไฟล์เอฟเฟกต์ด้านล่าง ไม่ต้องเลือกรูปนี้ก็ได้':''}</p>
-    <div id="fx_box" class="${e.slot==='effect'?'':'hidden'}"><div class="lbl"><span>✨ ไฟล์เอฟเฟกต์เคลื่อนไหว (.json จากตัวสร้างเอฟเฟกต์)</span></div>
-      <input class="fld" id="f_fx" type="file"><p class="mut">กดเลือกไฟล์ที่ส่งออกจากตัวสร้างเอฟเฟกต์ ระบบจะอ่านชั้นรูป เฟรม และท่าขยับจากไฟล์ทั้งหมด ${e.fxt==='fx'?'· มีเอฟเฟกต์เคลื่อนไหวอยู่แล้ว ไม่เลือกไฟล์ใหม่ = ใช้ของเดิม':''}</p></div>
+    <p class="mut" style="margin:0">รูปไอเทม (ไฟล์ภาพจากเครื่อง) · เอฟเฟกต์เคลื่อนไหวอัปโหลดที่แท็บ "เอฟเฟกต์"</p>
     <select class="fld" id="f_anchor">${[['head','ติดหัว'],['torso','ติดลำตัว'],['legs','ติดขา'],['char','ทั้งตัว']].map(a=>`<option value="${a[0]}" ${a[0]===e.anchor?'selected':''}>${a[1]}</option>`).join('')}</select>
     <div class="lbl"><span>ซ้าย-ขวา</span><span id="v_ox">${e.ox}</span></div><input type="range" id="f_ox" min="-100" max="200" step="0.5" value="${e.ox}">
     <div class="lbl"><span>บน-ล่าง</span><span id="v_oy">${e.oy}</span></div><input type="range" id="f_oy" min="-150" max="250" step="0.5" value="${e.oy}">
@@ -971,6 +971,22 @@ async function drawAdmin(){
     all.map(i=>`<div class="row"><img src="${esc(i.image_url)}" style="width:40px;height:40px;object-fit:contain;background:var(--panel);border-radius:8px"><div class="tx"><b>${esc(i.name)}</b><small>${SLOTS[i.slot]||i.slot} · ${GEN[i.gender||'any']} · ${i.price} 💎 ${i.active?'':'(ปิดขาย)'}</small></div>
     <button class="btn gh" data-edit-item="${i.id}">แก้</button><button class="btn red" data-del-item="${i.id}">ลบ</button></div>`).join('');
     window._all=all}
+  else if(admTab==='fx'){
+    const all=await AC('fx',()=>adminItems('fx'));window._fx=all;
+    const e=edit||{name:'',price:0,gender:'any',active:true};
+    body=`<div class="row" style="flex-direction:column;align-items:stretch"><b>${e.id?'แก้ไขเอฟเฟกต์ #'+e.id:'อัปโหลดเอฟเฟกต์ใหม่'}</b>
+    <input class="fld" id="x_name" placeholder="ชื่อเอฟเฟกต์" value="${esc(e.name)}">
+    <div class="lbl"><span>ใส่ได้กับตัวละคร</span></div>
+    <select class="fld" id="x_gender">${Object.keys(GEN).map(k=>`<option value="${k}" ${k===(e.gender||'any')?'selected':''}>${k==='any'?'ทุกเพศ':'ชุด'+GEN[k]}</option>`).join('')}</select>
+    <input class="fld" id="x_price" type="number" min="0" placeholder="ราคา (คริสตัล) 0 = ฟรี" value="${e.price}">
+    <div class="lbl"><span>✨ ไฟล์เอฟเฟกต์ (.json จากตัวสร้างเอฟเฟกต์)</span></div>
+    <input class="fld" id="x_fx" type="file">
+    <p class="mut">ระบบอ่านชั้นรูป เฟรม และท่าขยับจากไฟล์ทั้งหมด เลือกแล้วดูพรีวิวบนตัวละครด้านหลังได้ทันที ${e.id?'· ไม่เลือกไฟล์ใหม่ = ใช้เอฟเฟกต์เดิม':''}</p>
+    <div class="lbl"><span>รูปปก (ไม่บังคับ)</span></div>
+    <input class="fld" id="x_cover" type="file"><p class="mut">ไม่เลือก = ใช้ภาพแรกของเอฟเฟกต์เป็นรูปในร้าน</p>
+    <div class="bar"><button class="btn" data-save-fx>บันทึก</button>${e.id?'<button class="btn gh" data-new-fx>ยกเลิกแก้ไข</button>':''}</div></div>`+
+    all.map(i=>`<div class="row"><img src="${esc(i.image_url)}" style="width:40px;height:40px;object-fit:contain;background:var(--panel);border-radius:8px"><div class="tx"><b>${esc(i.name)}</b><small>${i.fxt==='fx'?'เคลื่อนไหว':'รูปนิ่ง'} · ${GEN[i.gender||'any']} · ${i.price} 💎 ${i.active?'':'(ปิดขาย)'}</small></div>
+    <button class="btn gh" data-edit-fx="${i.id}">แก้</button><button class="btn red" data-del-fx="${i.id}">ลบ</button></div>`).join('')}
   else if(admTab==='ch'){
     const all=await AC('ch',()=>adminItems(true));window._chars=all;
     const e=edit||{name:'',price:0,gender:'female',active:true,char_data:{type:'single',rarity:'Common'}},d=e.char_data||{type:'single',rarity:'Common'};
@@ -1005,6 +1021,7 @@ async function drawAdmin(){
   openSheet(`<h2>🛠️ แผงควบคุม<button class="x" data-x>✕</button></h2><div class="tabs">${tabs.map(t=>`<button class="${t[0]===admTab?'on':''}" data-adm="${t[0]}">${t[1]}</button>`).join('')}</div>${body}`);
   if(sheetEl.dataset.sig===sig)sheetEl.scrollTop=st;sheetEl.dataset.sig=sig;
   if(admTab==='items')bindItemForm();
+  if(admTab==='fx')bindFxForm();
   if(admTab==='ch')bindCharForm()}
 
 function itemForm(){return{name:$('#f_name').value.trim(),slot:$('#f_slot').value,gender:$('#f_gender').value,price:Math.max(0,parseInt($('#f_price').value)||0),anchor:$('#f_anchor').value,
@@ -1022,27 +1039,34 @@ async function fxToStorage(fx){
   return out}
 /* รูปปกเล็กสำหรับการ์ดในร้าน: ใช้ภาพแรกของชั้นแรก */
 const fxCover=async fx=>fx.layers[0].frames[0].src;
-let fxPrev=null,fxFile=null;   /* เอฟเฟกต์ที่เลือกไว้ในฟอร์มแอดมิน (อ่านแล้ว) */
+let fxPrev=null,fxFile=null;   /* เอฟเฟกต์ที่เลือกไว้ในฟอร์มเอฟเฟกต์ (อ่านแล้ว) */
 async function readFxFile(f){
   let o;try{o=JSON.parse((await f.text()).replace(/^\uFEFF/,''))}catch(e){throw new Error('อ่านไฟล์ไม่ได้ ต้องเป็นไฟล์ .json ที่ส่งออกจากตัวสร้างเอฟเฟกต์')}
   return fxClean(o.effect||o)}
-function bindItemForm(){fxPrev=null;fxFile=null;const ids=['f_slot','f_anchor','f_ox','f_oy','f_sc','f_z','f_file'];
+function bindItemForm(){const ids=['f_slot','f_anchor','f_ox','f_oy','f_sc','f_z','f_file'];
   const upd=()=>{const f=itemForm();['ox','oy','sc'].forEach(k=>$('#v_'+k).textContent=f[k]);
     let file=$('#f_file').files[0];if(file&&!isImgFile(file)){toast('ไฟล์นี้ไม่ใช่รูปภาพ',1);$('#f_file').value='';file=null}
     if(file){if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=URL.createObjectURL(file)}
-    $('#fx_box').classList.toggle('hidden',f.slot!=='effect');
-    const src=previewUrl&&file?previewUrl:(edit&&edit.image_url);
-    if(f.slot==='effect'&&fxPrev){tmp={id:-1,image_url:src||fxPrev.layers[0].frames[0].src,...f,gender:'any',fxd:{type:'fx',fx:fxPrev,rev:fxFile}};return outfit()}
-    if(f.slot==='effect'&&edit&&edit.fxt==='fx'&&!file&&CD[edit.id]){tmp={id:-1,image_url:src,...f,gender:'any',fxd:CD[edit.id]};return outfit()}
-    if(!src){tmp=null;return outfit()}
+    const src=previewUrl&&file?previewUrl:(edit&&edit.image_url);if(!src){tmp=null;return outfit()}
     tmp={id:-1,image_url:src,...f,gender:'any'};outfit()};
   ids.forEach(i=>$('#'+i).addEventListener('input',upd));
-  $('#f_fx').addEventListener('input',async()=>{const f=$('#f_fx').files[0];fxPrev=null;fxFile=null;
-    if(f){try{fxPrev=await readFxFile(f);fxFile='t'+Date.now();toast('อ่านไฟล์เอฟเฟกต์แล้ว: '+fxPrev.layers.length+' ชั้น')}catch(e){toast(e.message,1);$('#f_fx').value=''}}
-    upd()});
-  if(edit&&edit.slot==='effect'&&edit.fxt==='fx'&&!CD[edit.id])ensureChars([edit.id]).then(()=>upd());
   $('#f_slot').addEventListener('change',()=>{$('#f_z').value=ZDEF[$('#f_slot').value]||10;$('#f_anchor').value={hat:'head',face:'head',top:'torso',bottom:'legs',shoes:'legs'}[$('#f_slot').value]||'char';upd()});
   if(edit)upd()}
+/* ฟอร์มเอฟเฟกต์ (แท็บ "เอฟเฟกต์" แยกจากไอเทม): นำเข้าไฟล์ .json จากตัวสร้างเอฟเฟกต์ */
+function fxFields(){return{name:$('#x_name').value.trim(),slot:'effect',gender:$('#x_gender').value,price:Math.max(0,parseInt($('#x_price').value)||0),anchor:'char',ox:0,oy:0,sc:100,z:ZDEF.effect}}
+function bindFxForm(){fxPrev=null;fxFile=null;
+  const upd=()=>{const f=fxFields();let cov=$('#x_cover').files[0];
+    if(cov&&!isImgFile(cov)){toast('รูปปกต้องเป็นไฟล์รูปภาพ',1);$('#x_cover').value='';cov=null}
+    let cu=edit&&edit.image_url;if(cov){if(previewUrl)URL.revokeObjectURL(previewUrl);cu=previewUrl=URL.createObjectURL(cov)}
+    if(fxPrev)tmp={id:-1,image_url:cov?cu:fxPrev.layers[0].frames[0].src,...f,gender:'any',fxd:{type:'fx',fx:fxPrev,rev:fxFile}};
+    else if(edit&&CD[edit.id]&&CD[edit.id].type==='fx')tmp={id:-1,image_url:cu,...f,gender:'any',fxd:CD[edit.id]};
+    else tmp=null;
+    outfit()};
+  $('#x_fx').addEventListener('input',async()=>{const f=$('#x_fx').files[0];fxPrev=null;fxFile=null;
+    if(f){try{fxPrev=await readFxFile(f);fxFile='t'+Date.now();toast('อ่านไฟล์เอฟเฟกต์แล้ว: '+fxPrev.layers.length+' ชั้น')}catch(e){toast(e.message,1);$('#x_fx').value=''}}
+    upd()});
+  $('#x_cover').addEventListener('input',upd);
+  if(edit)ensureChars([edit.id]).then(upd)}
 
 /* อ่านไฟล์ตัวละครแบบหุ่นประกอบ (JSON เดียวกับตัวละครหลัก: {parts:[{k,src,x,y,w,h,ox,oy}], neck:[x,y]}) */
 function grabJson(txt,from){ /* ดึงก้อน {...} ที่สมดุลวงเล็บ เริ่มจากตำแหน่ง from */
@@ -1141,10 +1165,22 @@ async function saveChar(){
   const r=edit&&edit.id?await sb.from('cg_items').update(row).eq('id',edit.id):await sb.from('cg_items').insert(row);
   if(r.error)throw new Error(r.error.message)}
 
-sheetEl.addEventListener('click',e=>{const t=e.target.closest('[data-adm],[data-edit-item],[data-del-item],[data-new-item],[data-save-item],[data-edit-char],[data-del-char],[data-new-char],[data-save-char],[data-save-pk],[data-save-q],[data-tog-q],[data-del-q],[data-ok],[data-no]');if(!t)return;const d=t.dataset;
+sheetEl.addEventListener('click',e=>{const t=e.target.closest('[data-adm],[data-edit-item],[data-del-item],[data-new-item],[data-save-item],[data-edit-fx],[data-del-fx],[data-new-fx],[data-save-fx],[data-edit-char],[data-del-char],[data-new-char],[data-save-char],[data-save-pk],[data-save-q],[data-tog-q],[data-del-q],[data-ok],[data-no]');if(!t)return;const d=t.dataset;
   if(d.adm){admTab=d.adm;edit=null;tmp=null;tmpChar=null;drawAdmin()}
   else if(d.editItem!==undefined){edit=window._all.find(i=>i.id===+d.editItem);drawAdmin()}
   else if(d.newItem!==undefined){edit=null;tmp=null;drawAdmin()}
+  else if(d.editFx!==undefined){edit=window._fx.find(i=>i.id===+d.editFx);tmp=null;drawAdmin()}
+  else if(d.newFx!==undefined){edit=null;tmp=null;drawAdmin()}
+  else if(d.delFx)guard(async()=>{if(!confirm('ลบเอฟเฟกต์นี้ออกจากร้าน? ผู้ที่ซื้อ/รับไปแล้วจะยังเป็นเจ้าของถาวร'))return;await softDelete(+d.delFx);await load();drawAdmin()})
+  else if(d.saveFx!==undefined)guard(async()=>{const f=fxFields();if(!f.name)throw new Error('ใส่ชื่อเอฟเฟกต์');
+    if(!fxPrev&&!(edit&&edit.id))throw new Error('เลือกไฟล์เอฟเฟกต์ก่อน');
+    let url=edit&&edit.image_url,fxData=null;const cov=$('#x_cover').files[0];
+    if(cov)url=await upImg(cov);
+    if(fxPrev){toast('กำลังอัปโหลดเอฟเฟกต์…');const fx=await fxToStorage(fxPrev);fxData={type:'fx',fx,rev:Date.now()};if(!cov)url=fx.layers[0].frames[0].src}
+    if(!url)throw new Error('ไม่พบรูปปก เลือกรูปปกหรือไฟล์เอฟเฟกต์');
+    const row={...f,image_url:url};if(fxData)row.char_data=fxData;
+    const r=edit&&edit.id?await sb.from('cg_items').update(row).eq('id',edit.id):await sb.from('cg_items').insert(row);if(r.error)throw new Error(r.error.message);
+    if(fxData&&edit&&edit.id)delete CD[edit.id];edit=null;tmp=null;fxPrev=null;await load();toast('บันทึกเอฟเฟกต์แล้ว');drawAdmin()})
   else if(d.editChar!==undefined){(async()=>{try{const r=await sb.from('cg_items').select('*').eq('id',+d.editChar).single();if(r.error)throw new Error(r.error.message);edit=r.data;tmpChar=null;drawAdmin()}catch(er){toast(er.message,1)}})()}
   else if(d.newChar!==undefined){edit=null;tmpChar=null;drawAdmin()}
   else if(d.saveChar!==undefined)guard(async()=>{await saveChar();edit=null;tmpChar=null;await load();toast('บันทึกตัวละครแล้ว');drawAdmin()})
@@ -1152,12 +1188,8 @@ sheetEl.addEventListener('click',e=>{const t=e.target.closest('[data-adm],[data-
   else if(d.delItem)guard(async()=>{if(!confirm('ลบไอเทมนี้ออกจากร้าน? ผู้ที่ซื้อ/รับไปแล้วจะยังเป็นเจ้าของถาวร'))return;await softDelete(+d.delItem);await load();drawAdmin()})
   else if(d.saveItem!==undefined)guard(async()=>{const f=itemForm();if(!f.name)throw new Error('ใส่ชื่อไอเทม');let url=edit&&edit.image_url;const file=$('#f_file').files[0];
     if(file)url=await upImg(file);
-    let fxData=null;
-    if(f.slot==='effect'){
-      if(fxPrev){toast('กำลังอัปโหลดเอฟเฟกต์…');const fx=await fxToStorage(fxPrev);fxData={type:'fx',fx,rev:Date.now()};if(!url)url=await fxCover(fx);f.anchor='char'}
-    }
-    if(!url)throw new Error(f.slot==='effect'?'เลือกไฟล์เอฟเฟกต์หรือรูปไอเทมก่อน':'เลือกรูปไอเทมก่อน');const row={...f,image_url:url};if(fxData)row.char_data=fxData;const r=edit&&edit.id?await sb.from('cg_items').update(row).eq('id',edit.id):await sb.from('cg_items').insert(row);if(r.error)throw new Error(r.error.message);
-    if(fxData&&edit&&edit.id)delete CD[edit.id];edit=null;tmp=null;fxPrev=null;await load();toast('บันทึกแล้ว');drawAdmin()})
+    if(!url)throw new Error('เลือกรูปไอเทมก่อน');const row={...f,image_url:url};const r=edit&&edit.id?await sb.from('cg_items').update(row).eq('id',edit.id):await sb.from('cg_items').insert(row);if(r.error)throw new Error(r.error.message);
+    edit=null;tmp=null;await load();toast('บันทึกแล้ว');drawAdmin()})
   else if(d.savePk!==undefined)guard(async()=>{const rows=[...document.querySelectorAll('[data-pkrow]')];for(const r of rows){const g=k=>r.querySelector(`[data-k="${k}"]`);
     const u=await sb.from('cg_packages').update({crystals:parseInt(g('crystals').value),price:parseInt(g('price').value),label:g('label').value.trim(),active:g('active').checked}).eq('id',+r.dataset.pkrow);if(u.error)throw new Error(u.error.message)}
     await load();toast('บันทึกแพ็กเกจแล้ว')})
