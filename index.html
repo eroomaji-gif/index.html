@@ -387,7 +387,8 @@ function closeSheet(){sheetEl.classList.remove('on');veil.classList.remove('on')
 veil.onclick=closeSheet;
 sheetEl.addEventListener('click',e=>{if(e.target.closest('[data-x]'))closeSheet()});
 async function rpc(n,a){const r=await sb.rpc(n,a);if(r.error)throw new Error(r.error.message);return r.data}
-async function guard(fn){if(busy)return;busy=true;try{return await fn()}catch(e){toast(e.message||'เกิดข้อผิดพลาด',1)}finally{busy=false}}
+let admCache={};const AC=async(k,f)=>admCache[k]||(admCache[k]=await f());
+async function guard(fn){if(busy)return;busy=true;admCache={};try{return await fn()}catch(e){toast(e.message||'เกิดข้อผิดพลาด',1)}finally{busy=false}}
 
 /* ===== ตัวละครหุ่นประกอบ (รองรับหลายตัวละคร: แยก 7 ชิ้น หรือภาพเดียว) ===== */
 function makeChar(box){
@@ -568,6 +569,31 @@ function makeChar(box){
 }
 const main=makeChar($('#main')),pet=makeChar($('#pet')),petEl=$('#pet'),mb=$('#main'),say=$('#say');
 main.setChar(DEFAULT_DEF);pet.setChar(DEFAULT_DEF);
+/* ===== แคชตัวละครล่าสุด: เปิดแอป/ปล่อยลงหน้าจอแล้วเห็นตัวที่ใช้อยู่ทันที ไม่ต้องเห็นตัวเริ่มต้นก่อนแล้วค่อยเปลี่ยนร่าง ===== */
+document.head.insertAdjacentHTML('beforeend','<style>.cboot #main,.cboot #pet{visibility:hidden!important}</style>');
+document.documentElement.classList.add('cboot');
+let charShown=false,lcLoaded=false,lcSig='';
+const showChars=()=>{if(charShown)return;charShown=true;document.documentElement.classList.remove('cboot')};
+setTimeout(showChars,6000);
+const LC=(()=>{let db;const open=()=>db||(db=new Promise((ok,no)=>{try{const r=indexedDB.open('lobby_cache',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}}));
+  return{get:async k=>{try{const d=await open();return await new Promise(ok=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)})}catch(e){return null}},
+    set:async(k,v)=>{try{const d=await open();d.transaction('kv','readwrite').objectStore('kv').put(v,k)}catch(e){}}}})();
+const lcUid=()=>{try{T=T||getToken();return jwt().sub||''}catch(e){return ''}};
+function lcSave(){try{
+  if(tmpChar||!S||!S.equipped)return;
+  const ch=charDef(S.equipped.character),list=[];
+  Object.keys(S.equipped).forEach(s=>{if(['frame','banner','character'].includes(s))return;const it=items.find(i=>i.id===+S.equipped[s]);if(it&&fits(it,ch))list.push(it)});
+  const sig=ch.key+'|'+list.map(i=>[i.id,i.image_url,i.ox,i.oy,i.sc,i.z,i.anchor].join(':')).join(',')+'|'+S.scale+'|'+S.locked;
+  if(sig===lcSig)return;lcSig=sig;
+  LC.set('last',{uid:lcUid(),def:ch===DEFAULT_DEF?{id:0}:ch,list,scale:S.scale,locked:S.locked,sig})}catch(e){}}
+(async()=>{try{
+  const uid=lcUid(),c=await LC.get('last');
+  if(lcLoaded||!c||!c.def||!uid||c.uid!==uid)return;
+  const d=c.def.id===0?DEFAULT_DEF:c.def,list=c.list||[];
+  S.scale=c.scale||S.scale;S.locked=!!c.locked;lcSig=c.sig||'';
+  main.setChar(d);pet.setChar(d);main.setOutfit(list);pet.setOutfit(list);
+  applyPref();showChars();
+  if(OVL&&!ovl.on)ovlStart()}catch(e){}})();
 const lines=['สวัสดี!','เล่นด้วยกันไหม','จั๊กจี้!','พร้อมแล้ว'];let sayT;
 const petW=()=>PET_BASE*S.scale/100,petH=()=>petW()/pet.ar();
 function tap(ch,withSay){ch.c.vy=-140;ch.c.hv+=(Math.random()-.5)*90;ch.c.kick=1;if(withSay){const L=(ch.lines&&ch.lines())||lines;say.textContent=L[Math.random()*L.length|0];say.classList.add('on');clearTimeout(sayT);sayT=setTimeout(()=>say.classList.remove('on'),1500)}}
@@ -636,7 +662,7 @@ function applyPref(){
   pos.x=clamp(pos.x,0,mx);pos.tx=clamp(pos.tx,0,mx);pos.y=clamp(pos.y,80,my);pos.ty=clamp(pos.ty,80,my)}
 let prefBusy=false;
 function savePref(){clearTimeout(prefT);prefT=setTimeout(async()=>{prefT=0;prefBusy=true;
-  try{const r=await sb.rpc('cg_set_pref',{p_scale:S.scale,p_locked:S.locked});if(r.error)toast('บันทึกขนาดไม่สำเร็จ: '+r.error.message,1)}catch(e){toast('บันทึกขนาดไม่สำเร็จ',1)}finally{prefBusy=false}},500)}
+  try{const r=await sb.rpc('cg_set_pref',{p_scale:S.scale,p_locked:S.locked});if(r.error)toast('บันทึกขนาดไม่สำเร็จ: '+r.error.message,1)}catch(e){toast('บันทึกขนาดไม่สำเร็จ',1)}finally{prefBusy=false;lcSave()}},500)}
 function endPrev(){prev=false;if(!out)petEl.classList.remove('show')}
 sz.oninput=e=>{S.scale=+e.target.value;applyPref();savePref();syncNative();
   if(!out){prev=true;placePet();petEl.classList.add('show');clearTimeout(prevT);prevT=setTimeout(endPrev,1500)}};
@@ -690,7 +716,7 @@ async function load(){
   S=st.data;if(keep){S.scale=ks;S.locked=kl}
   if(!S.equipped||Array.isArray(S.equipped))S.equipped={};if(forceDef())delete S.equipped.character;
   items=it.data||[];quests=qs.data||[];pkgs=pk.data||[];CFG={};(cf.data||[]).forEach(r=>CFG[r.key]=r.value);
-  $('#cry').textContent=S.crystals.toLocaleString('en-US');applyPref();outfit();syncNative();
+  $('#cry').textContent=S.crystals.toLocaleString('en-US');applyPref();outfit();syncNative();lcLoaded=true;showChars();lcSave();
   $('#qdot').classList.toggle('hidden',!quests.some(q=>!S.claimed.includes(q.id)))}
 
 /* ===== ร้านค้า / ตู้เสื้อผ้า (รวมแท็บตัวละคร) ===== */
@@ -772,7 +798,7 @@ sheetEl.addEventListener('click',e=>{if(!e.target.closest('[data-slip]'))return;
 
 /* ===== แผงควบคุมแอดมิน ===== */
 let admTab='items',edit=null;
-$('#bA').onclick=()=>{admTab='items';edit=null;drawAdmin()};
+$('#bA').onclick=()=>{admTab='items';edit=null;admCache={};drawAdmin()};
 async function upImg(file){const path=Date.now()+'_'+Math.random().toString(36).slice(2,8)+'.'+((file.name.split('.').pop()||'png').replace(/\W/g,''));
   const up=await sb.storage.from('cg-items').upload(path,file,{contentType:file.type});if(up.error)throw new Error('อัปโหลดรูปไม่สำเร็จ: '+up.error.message);
   return sb.storage.from('cg-items').getPublicUrl(path).data.publicUrl}
@@ -780,10 +806,11 @@ const imgNat=u=>new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i.natural
 const mkPart=(k,src,nat)=>{const p=M.parts.find(x=>x.k===k);return{src,x:p.x,y:p.y,w:p.w,h:+(p.w*CAN_AR*nat).toFixed(3),ox:p.ox,oy:p.oy}};
 
 async function drawAdmin(){
+  const st=sheetEl.scrollTop,sig=admTab+':'+((edit&&edit.id)||0);
   const tabs=[['items','ไอเทม'],['ch','ตัวละคร'],['pk','แพ็กคริสตัล'],['qs','เควส'],['ord','ออเดอร์']];
   let body='';
   if(admTab==='items'){
-    const all=(await sb.from('cg_items').select('*').neq('slot','character').order('slot').order('id')).data||[];
+    const all=await AC('items',async()=>(await sb.from('cg_items').select('*').neq('slot','character').order('slot').order('id')).data||[]);
     const e=edit||{slot:'hat',name:'',price:0,gender:'any',anchor:'head',ox:0,oy:0,sc:100,z:ZDEF.hat,active:true,sort:0};
     body=`<div class="row" style="flex-direction:column;align-items:stretch"><b>${e.id?'แก้ไขไอเทม #'+e.id:'เพิ่มไอเทมใหม่'}</b>
     <input class="fld" id="f_name" placeholder="ชื่อไอเทม" value="${esc(e.name)}">
@@ -803,7 +830,7 @@ async function drawAdmin(){
     <button class="btn gh" data-edit-item="${i.id}">แก้</button><button class="btn red" data-del-item="${i.id}">ลบ</button></div>`).join('');
     window._all=all}
   else if(admTab==='ch'){
-    const all=(await sb.from('cg_items').select('*').eq('slot','character').order('id')).data||[];window._chars=all;
+    const all=await AC('ch',async()=>(await sb.from('cg_items').select('*').eq('slot','character').order('id')).data||[]);window._chars=all;
     const e=edit||{name:'',price:0,gender:'female',active:true,char_data:{type:'single',rarity:'Common'}},d=e.char_data||{type:'single',rarity:'Common'};
     body=`<div class="row" style="flex-direction:column;align-items:stretch"><b>${e.id?'แก้ไขตัวละคร #'+e.id:'อัปโหลดตัวละครใหม่'}</b>
     <input class="fld" id="c_name" placeholder="ชื่อตัวละคร" value="${esc(e.name)}">
@@ -821,7 +848,7 @@ async function drawAdmin(){
     <div class="bar"><button class="btn" data-save-char>บันทึก</button>${e.id?'<button class="btn gh" data-new-char>ยกเลิกแก้ไข</button>':''}</div></div>`+
     all.map(i=>`<div class="row"><img src="${esc(i.image_url)}" style="width:40px;height:40px;object-fit:contain;background:var(--panel);border-radius:8px"><div class="tx"><b>${esc(i.name)} ${GICON[i.gender]||''}</b><small>${(i.char_data&&i.char_data.rarity)||''} · ${i.price} 💎 ${i.active?'':'(ปิดขาย)'}</small></div>
     <button class="btn gh" data-edit-char="${i.id}">แก้</button><button class="btn red" data-del-char="${i.id}">ลบ</button></div>`).join('')}
-  else if(admTab==='pk'){const all=(await sb.from('cg_packages').select('*').order('sort')).data||[];
+  else if(admTab==='pk'){const all=await AC('pk',async()=>(await sb.from('cg_packages').select('*').order('sort')).data||[]);
     body=all.map(p=>`<div class="row" data-pkrow="${p.id}"><input class="fld" type="number" data-k="crystals" value="${p.crystals}" style="width:30%" title="คริสตัล"><input class="fld" type="number" data-k="price" value="${p.price}" style="width:25%" title="ราคา ฿"><input class="fld" data-k="label" value="${esc(p.label)}" placeholder="ป้าย" style="width:25%"><label><input type="checkbox" data-k="active" ${p.active?'checked':''}>เปิด</label></div>`).join('')+
     '<p class="mut">ช่อง: คริสตัล · ราคา (บาท) · ป้าย</p><div class="bar"><button class="btn" data-save-pk>บันทึกแพ็กเกจ</button></div>'}
   else if(admTab==='qs'){const all=(await sb.from('cg_quests').select('*').order('sort')).data||[];const codes={};((await sb.from('cg_quest_codes').select('*')).data||[]).forEach(c=>codes[c.quest_id]=c.code);
@@ -834,6 +861,7 @@ async function drawAdmin(){
       return`<div class="row" style="flex-direction:column;align-items:stretch"><b>#${o.id} · ${o.crystals} 💎 · ฿${o.price}</b><small class="mut">ผู้ใช้ ${esc(o.user_id.slice(0,8))}</small>${u?`<a href="${esc(u)}" target="_blank"><img src="${esc(u)}" style="max-width:100%;max-height:220px;border-radius:10px;margin:6px 0"></a>`:'<small class="mut">ยังไม่มีสลิป</small>'}
       <div class="bar"><button class="btn" data-ok="${o.id}" ${o.slip_path?'':'disabled'}>อนุมัติ</button><button class="btn red" data-no="${o.id}">ปฏิเสธ</button></div></div>`}))).join('')||'<p class="mut">ไม่มีออเดอร์ที่รอตรวจ</p>'}
   openSheet(`<h2>🛠️ แผงควบคุม<button class="x" data-x>✕</button></h2><div class="tabs">${tabs.map(t=>`<button class="${t[0]===admTab?'on':''}" data-adm="${t[0]}">${t[1]}</button>`).join('')}</div>${body}`);
+  if(sheetEl.dataset.sig===sig)sheetEl.scrollTop=st;sheetEl.dataset.sig=sig;
   if(admTab==='items')bindItemForm();
   if(admTab==='ch')bindCharForm()}
 
@@ -915,7 +943,9 @@ function bindCharForm(){
       outfit()
     }catch(e){tmpChar=null;outfit()}}
   showType();
-  ['c_type','c_file','c_json','c_gender','c_rarity','c_name'].forEach(i=>$('#'+i).addEventListener('input',()=>{if(i==='c_type')showType();prevChar()}));
+  ['c_type','c_file','c_json','c_gender','c_rarity','c_name'].forEach(i=>$('#'+i).addEventListener('input',()=>{if(i==='c_type')showType();
+    if(tmpChar&&(i==='c_name'||i==='c_gender'||i==='c_rarity')){tmpChar.name=$('#c_name').value.trim()||'ตัวละครใหม่';tmpChar.rarity=$('#c_rarity').value;tmpChar.gender=$('#c_gender').value;return outfit()}
+    prevChar()}));
   document.querySelectorAll('[data-part]').forEach(i=>i.addEventListener('input',prevChar));
   if(edit)prevChar()}
 async function saveChar(){
