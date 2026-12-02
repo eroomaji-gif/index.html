@@ -343,6 +343,17 @@ function getToken(){const t=new URLSearchParams(location.hash.replace(/^#/,'')).
 </script>
 <script>
 /* lobby.js — สคริปต์หลักของ lobby-game.html (ใช้ค่า MAIN_SITE_URL, SUPABASE_URL, ANON_KEY, TOKEN_KEY และ M จาก <script> แรกในหน้า) */
+/* ===== โหมด overlay: แอป Android เปิดหน้านี้ในหน้าต่างลอย (#at=..&ovl=1) แสดงเฉพาะตัวเล็ก ===== */
+const OVL=(()=>{try{return new URLSearchParams(location.hash.replace(/^#/,'')).get('ovl')==='1'}catch(e){return false}})();
+if(OVL)document.head.insertAdjacentHTML('beforeend',`<style>
+html,body{background:transparent!important;height:100%;overflow:hidden}
+body{display:block!important}
+#app{position:fixed!important;inset:0!important;width:100%!important;max-width:none!important;height:100%!important;background:none!important;overflow:hidden!important;border:0!important;box-shadow:none!important}
+#app::before,#app::after{display:none!important}
+#app>*:not(#pet){display:none!important}
+#pet{display:block!important;position:absolute!important;left:var(--pad,0px)!important;top:var(--pad,0px)!important;transform:none!important}
+#gate,.toast{display:none!important}
+</style>`);
 const DEFAULT_GENDER='female';   // เพศของตัวละครหลักที่ฝังในโค้ด: 'female' หรือ 'male'
 const PET_BASE=88;               // ความกว้างตัวเล็กที่ขนาด 100% (px)
 const CAN_AR=0.5033;
@@ -530,19 +541,41 @@ app.addEventListener('pointermove',e=>{main.look(e.clientX,e.clientY);if(!pet.c.
    ถ้าฝั่ง Android ใส่ addJavascriptInterface ชื่อ "Android" ที่มีเมธอด setOverlay(json) หน้านี้จะส่งสถานะไปให้ทุกครั้งที่กดปล่อย/เก็บ หรือเปลี่ยนขนาด */
 const nativeOn=()=>!!(window.Android&&typeof window.Android.setOverlay==='function');
 let nt;
-function syncNative(){clearTimeout(nt);nt=setTimeout(()=>{
+function syncNative(){if(OVL){ovlLayout();return}clearTimeout(nt);nt=setTimeout(()=>{
   const ch=charDef(S.equipped.character),p={show:out,scale:S.scale,size:Math.round(petW()),character:{id:ch.id,name:ch.name,gender:ch.gender}};
-  try{if(nativeOn())window.Android.setOverlay(JSON.stringify(p))}catch(e){}
+  try{if(nativeOn())window.Android.setOverlay(JSON.stringify({...p,page:location.origin+location.pathname+location.search,token:T}))}catch(e){}
   try{window.dispatchEvent(new CustomEvent('lobby-overlay',{detail:p}))}catch(e){}},150)}
 
 function placePet(){pos.x=pos.tx=clamp(40,0,Math.max(0,app.clientWidth-petW()));pos.y=pos.ty=clamp(app.clientHeight*.55,100,Math.max(100,app.clientHeight-petH()-60))}
-$('#cta').onclick=function(){out=!out;this.textContent=out?'เก็บตัวละคร':'ปล่อยตัวละครลงจอ';this.classList.toggle('on',out);mb.classList.toggle('away',out);
-  petEl.classList.toggle('show',out&&!nativeOn());if(out)placePet();syncNative()};
+function setOut(v,fromNative){out=v;const b=$('#cta');b.textContent=out?'เก็บตัวละคร':'ปล่อยตัวละครลงจอ';b.classList.toggle('on',out);mb.classList.toggle('away',out);
+  petEl.classList.toggle('show',out&&!nativeOn());if(out&&!fromNative)placePet();syncNative()}
+$('#cta').onclick=()=>setOut(!out);
+/* ฝั่ง Android เรียกกลับ: ผู้ใช้ไม่อนุญาต overlay / สถานะตัวละครลอยเปลี่ยนจากนอกหน้านี้ (เช่น กด "เก็บตัวละคร" ในแจ้งเตือน) */
+window.onOverlayDenied=()=>{if(out)setOut(false)};
+window.onOverlayState=v=>{if(!OVL&&nativeOn()&&!!v!==out)setOut(!!v,true)};
+/* โหมด overlay: ตัวเล็กเดินบนหน้าจอจริงของเครื่องโดยขยับหน้าต่างลอยผ่าน AndroidOverlay */
+const ovl={on:false,sw:360,sh:640,x:20,y:300,tx:20,ty:300,wait:0,pad:0,w:0,h:0,sent:'',lk:''};
+function ovlLayout(){if(!OVL||!ovl.on)return;ovl.pad=Math.round(petW()*.3);
+  document.documentElement.style.setProperty('--pad',ovl.pad+'px');petEl.style.width=petW()+'px';
+  ovl.w=Math.round(petW()+ovl.pad*2);ovl.h=Math.round(petH()+ovl.pad*2);
+  const k=ovl.w+'x'+ovl.h;if(k!==ovl.lk){ovl.lk=k;try{AndroidOverlay.layout(ovl.w,ovl.h)}catch(e){}}}
+function ovlStart(){try{const i=JSON.parse(AndroidOverlay.info());Object.assign(ovl,{sw:i.sw,sh:i.sh,x:i.x,y:i.y,tx:i.x,ty:i.y})}catch(e){}
+  ovl.on=true;petEl.classList.add('show');ovlLayout()}
+function ovlWalk(dt){if(pet.c.drag)return;const dx=ovl.tx-ovl.x,dy=ovl.ty-ovl.y,dist=Math.hypot(dx,dy);
+  if(dist>3){const v=70*dt;ovl.x+=dx/dist*Math.min(v,dist);ovl.y+=dy/dist*Math.min(v,dist);pet.c.mv=Math.sign(dx)||0;pet.c.tx=pet.c.mv;pet.c.ty=0;pet.c.ex=Math.sign(dx)*70/petW()*100}
+  else{pet.c.mv=0;pet.c.ex=0;ovl.wait-=dt;if(ovl.wait<=0){ovl.wait=1.5+Math.random()*2.5;ovl.tx=Math.random()*Math.max(0,ovl.sw-ovl.w);ovl.ty=ovl.sh*.12+Math.random()*Math.max(0,ovl.sh*.72-ovl.h)}}
+  const k=ovl.x.toFixed(1)+','+ovl.y.toFixed(1);if(k!==ovl.sent){ovl.sent=k;try{AndroidOverlay.moveTo(ovl.x,ovl.y)}catch(e){}}}
+window.__ovl={
+  down(cx,cy){pet.c.drag=true;pet.grab(cx,cy)},
+  pull(vx,vy,x,y){pet.pull(vx,vy);pet.c.ex=pet.c.ex*.5+vx/petW()*100*.5;ovl.x=ovl.tx=x;ovl.y=ovl.ty=y},
+  up(isTap,x,y){ovl.x=ovl.tx=x;ovl.y=ovl.ty=y;pet.c.drag=false;pet.c.ex=0;if(isTap)tap(pet,false)},
+  screen(w,h){ovl.sw=w;ovl.sh=h},
+  update(p){if(p&&p.scale>0){S.scale=+p.scale;applyPref();ovlLayout()}}};
 function walk(dt){if(!out||pet.c.drag)return;const dx=pos.tx-pos.x,dy=pos.ty-pos.y,dist=Math.hypot(dx,dy);
   if(dist>3){const v=70*dt;pos.x+=dx/dist*Math.min(v,dist);pos.y+=dy/dist*Math.min(v,dist);pet.c.mv=Math.sign(dx)||0;pet.c.tx=pet.c.mv;pet.c.ty=0;pet.c.ex=Math.sign(dx)*70/petW()*100}
   else{pet.c.mv=0;pet.c.ex=0;pos.wait-=dt;if(pos.wait<=0){pos.wait=1.5+Math.random()*2.5;pos.tx=Math.random()*Math.max(0,app.clientWidth-petW());pos.ty=100+Math.random()*Math.max(0,app.clientHeight-petH()-160)}}}
 let last=performance.now();
-(function loop(n){requestAnimationFrame(loop);const dt=(n-last)/1000;last=n;main.frame(n/1000,dt);
+(function loop(n){requestAnimationFrame(loop);const dt=(n-last)/1000;last=n;if(OVL){if(ovl.on){ovlWalk(dt);pet.frame(n/1000,dt)}return}main.frame(n/1000,dt);
   if((out&&!nativeOn())||prev){if(out)walk(dt);petEl.style.transform=`translate(${pos.x}px,${pos.y}px)`;pet.frame(n/1000,dt)}})(last);
 
 /* ===== ขนาดตัวเล็ก (หน้าจอหลัก) / ล็อกตัวละครในล็อบบี้ — บันทึกที่ Supabase ===== */
@@ -898,7 +931,7 @@ function getToken(){const t=new URLSearchParams(location.hash.replace(/^#/,'')).
   sb=supabase.createClient(SUPABASE_URL,ANON_KEY,{global:{headers:{Authorization:'Bearer '+T}},auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
   const{data,error}=await sb.auth.getUser(T);if(error||!data.user)return gate('เซสชันหมดอายุ กรุณากลับไปเว็บหลักแล้วกดเข้าหน้านี้ใหม่');
   U=data.user;profile();
-  try{const a=await sb.rpc('is_rental_admin');isAdmin=a.data===true;$('#bA').classList.toggle('hidden',!isAdmin);await load()}catch(e){toast(e.message,1)}
+  try{const a=await sb.rpc('is_rental_admin');isAdmin=a.data===true;$('#bA').classList.toggle('hidden',!isAdmin);await load();if(OVL)ovlStart();else if(nativeOn()&&window.Android.isOverlayOn&&window.Android.isOverlayOn())setOut(true,true)}catch(e){toast(e.message,1)}
   setInterval(()=>{if(!document.hidden&&!sheetEl.classList.contains('on'))load().catch(()=>{})},30000)})();
 
 </script>
