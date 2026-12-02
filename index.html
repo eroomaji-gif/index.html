@@ -601,7 +601,7 @@ window.onOverlayDenied=()=>{if(out)setOut(false)};
 window.onOverlayState=v=>{if(!OVL&&nativeOn()&&!!v!==out)setOut(!!v,true)};
 /* โหมด overlay: ตัวเล็กเดินบนหน้าจอจริงของเครื่องโดยขยับหน้าต่างลอยผ่าน AndroidOverlay */
 const ovl={on:false,sw:360,sh:640,x:20,y:300,tx:20,ty:300,wait:0,pad:0,w:0,h:0,sent:'',lk:''};
-function ovlLayout(){if(!OVL||!ovl.on)return;ovl.pad=Math.round(petW()*.3);
+function ovlLayout(){if(!OVL||!ovl.on)return;ovl.pad=Math.max(6,Math.round(petW()*.1));
   document.documentElement.style.setProperty('--pad',ovl.pad+'px');petEl.style.width=petW()+'px';
   ovl.w=Math.round(petW()+ovl.pad*2);ovl.h=Math.round(petH()+ovl.pad*2);
   const k=ovl.w+'x'+ovl.h;if(k!==ovl.lk){ovl.lk=k;try{AndroidOverlay.layout(ovl.w,ovl.h)}catch(e){}}}
