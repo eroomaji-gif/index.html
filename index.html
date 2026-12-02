@@ -389,10 +389,19 @@ sheetEl.addEventListener('click',e=>{if(e.target.closest('[data-x]'))closeSheet(
 async function rpc(n,a){const r=await sb.rpc(n,a);if(r.error)throw new Error(r.error.message);return r.data}
 async function guard(fn){if(busy)return;busy=true;try{return await fn()}catch(e){toast(e.message||'เกิดข้อผิดพลาด',1)}finally{busy=false}}
 
+/* ===== ระบบรู้บทบาทชิ้นส่วนอัตโนมัติ (ตัวละครกี่ชิ้นก็ได้) =====
+   ดูจาก "ชื่อชิ้น" (หรือฟิลด์ role ในไฟล์) แล้วให้ขยับแบบเดียวกับตัวละครหลัก */
+const ROLE_RX=[['arm',/แขน|arm|hand|มือ/i],['hair',/ผม|hair|bang|ponytail|หางม้า|เปีย/i],['head',/^หน้า|หัว|ใบหน้า|หน้าตา|ศีรษะ|head|face/i],
+  ['face',/ปาก|mouth|lip|คิ้ว|brow|จมูก|nose|แก้ม|cheek|หู|ear/i],['eyes',/ตา|eye|pupil|iris/i],['cap',/หมวก|hat|cap|ribbon|โบว์|bow|เขา|horn/i],
+  ['cloth',/เสื้อ|ฮู้ด|hood|shirt|jacket|แจ็ค|coat|dress|ชุด|กระโปรง|skirt|cloth|top/i],['body',/ลำตัว|body|torso|ขา|leg|กางเกง|pants|เท้า|foot|feet|shoe|รองเท้า/i]];
+const ROLES=ROLE_RX.map(r=>r[0]),HEADR=['head','face','eyes','hair','cap'];
+const roleOf=p=>{if(p.role&&ROLES.includes(p.role))return p.role;const n=String(p.name||p.id||'');for(const[r,x]of ROLE_RX)if(x.test(n))return r;return ''};
+const rcOf=p=>{const s=p.s||1;return[p.ox,p.oy,p.ox+p.w*s,p.oy+p.h*s]};
+const unionOf=(ids,f)=>{if(!ids.length)return null;let a=[1e9,1e9,-1e9,-1e9];ids.forEach(i=>{const b=f(i);a=[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])]});return a};
 /* ===== ตัวละครหุ่นประกอบ (รองรับหลายตัวละคร: แยก 7 ชิ้น หรือภาพเดียว) ===== */
 function makeChar(box){
   const rg=document.createElement('div');rg.className='rg';box.appendChild(rg);
-  let E={},hd=null,AN={},worn=[],list=[],cur=null,key='',EG=null,RIG=false,ASP=CAN_AR,ARMS=[];
+  let E={},hd=null,AN={},worn=[],list=[],cur=null,key='',EG=null,RIG=false,PHYS=false,HY0=34,MID=55,ASP=CAN_AR,ARMS=[];
   const DEG=180/Math.PI;
   const c={x:0,y:0,vx:0,vy:0,lx:0,ly:0,tx:0,ty:0,pl:0,ha:0,hv:0,ex:0,mv:0,drag:false,tp:null,
     th:0,tw:0,hr:0,hw:0,fvx:0,fvy:0,gx:50,gy:20,rq:0,armUp:false};
@@ -402,27 +411,60 @@ function makeChar(box){
     list.forEach(it=>{const a=AN[it.anchor]||AN.char,i=new Image();i.src=it.image_url;i.draggable=false;
       i.style.cssText=`left:${a.x+a.w*it.ox/100}%;top:${a.y+a.h*it.oy/100}%;width:${a.w*it.sc/100}%;z-index:${it.z+(EG?EG.n:0)}`;
       (it.anchor==='head'&&hd?hd:rg).appendChild(i);worn.push(i)})}
+  function geom(){ /* คำนวณคอ/แขนของตัวละครแบบหลายชิ้น (เรียกใหม่ทุกครั้งที่รูปโหลดเสร็จ) */
+    const G=EG,P=cur.cfg.parts,mw=G.mw,mh=G.mh,bb=i=>G.bb[i]||rcOf(P[i]),ix=rs=>G.role.map((r,i)=>rs.includes(r)?i:-1).filter(i=>i>=0);
+    let nx=null,ny=0;const hp=ix(['head']);
+    if(hp.length){const p=P[hp[0]],s=p.s||1;if(p.py>=60){nx=p.ox+p.w*s*p.px/100;ny=p.oy+p.h*s*p.py/100}}
+    if(nx===null){const b=unionOf(ix(['head','face','eyes']),bb);if(b){nx=(b[0]+b[2])/2;ny=b[3]-(b[3]-b[1])*.07}}
+    if(nx===null){const b=unionOf(ix(['hair','cap']),bb);if(b){nx=(b[0]+b[2])/2;ny=b[1]+(b[3]-b[1])*.75}}
+    const nk=nx===null?null:[nx/mw*100,ny/mh*100],o=nk?nk[0]+'% '+nk[1]+'%':'';
+    if(o!==G.no){G.no=o;if(o){G.g.forEach((g,i)=>{if(G.hg[i])g.style.transformOrigin=o});if(hd)hd.style.transformOrigin=o}}
+    G.neck=nk;HY0=nk?nk[1]-7:34;MID=nk?nk[1]+(100-nk[1])*.24:55;
+    const cxm=nx!==null?nx:mw/2;G.arm={};
+    ix(['arm']).filter(i=>G.fi[i]<0).forEach(i=>{
+      const p=P[i],s=p.s||1,Px=p.ox+p.w*s*p.px/100,Py=p.oy+p.h*s*p.py/100;let bd=0,tx=Px,ty=Py+1;
+      G.chain[i].forEach(j=>{const q=P[j],r=rcOf(q);(G.pts[j]||[[r[0],r[1]],[r[2],r[1]],[r[0],r[3]],[r[2],r[3]]]).forEach(a=>{const d=Math.hypot(a[0]-Px,a[1]-Py);if(d>bd){bd=d;tx=a[0];ty=a[1]}})});
+      if(bd<1e-6){bd=1;ty=Py+1}
+      G.arm[i]={Px,Py,a0:Math.atan2(ty-Py,tx-Px),L0:bd,side:Px<cxm?-1:1,chain:G.chain[i]}})}
   function build(d){
-    rg.innerHTML='';E={};hd=null;worn=[];cur=d;EG=null;RIG=false;ARMS=[];rg.style.transformOrigin='';
-    box.style.setProperty('--ar',d.ar||CAN_AR);
+    rg.innerHTML='';E={};hd=null;worn=[];cur=d;EG=null;RIG=false;PHYS=true;ARMS=[];HY0=34;MID=55;rg.style.transformOrigin='0 0';
+    box.style.setProperty('--ar',d.ar||CAN_AR);ASP=d.ar||CAN_AR;
     if(d.type==='engine'){
+      /* ตัวละครกี่ชิ้นก็ได้: รู้บทบาทจากชื่อชิ้น แล้วขยับแบบเดียวกับตัวละครหลัก (ห้อยตามนิ้ว, หัวหันตาม, ตากะพริบ, ผมแกว่ง, มือยกไปหานิ้ว) */
       const P=d.cfg.parts;let mw=1,mh=1;P.forEach(p=>{mw=Math.max(mw,p.w);mh=Math.max(mh,p.h)});
-      const fi=P.map(p=>p.follow?P.findIndex(q=>q.id===p.follow):-1);
-      EG={n:P.length,mw,mh,fi,wr:[],im:[],S:P.map(()=>({a:0,v:0})),R:P.map(()=>({a:0,v:0,s:1,sv:0})),T:[],len:P.map(()=>null)};
+      if(d.cfg.cw>0&&d.cfg.ch>0){mw=d.cfg.cw;mh=d.cfg.ch}
+      ASP=mw/mh;box.style.setProperty('--ar',ASP);
+      const fi=P.map(p=>p.follow?P.findIndex(q=>q.id===p.follow):-1),role=P.map(roleOf);
+      const hg=P.map((p,i)=>{if(role[i]==='arm')return false;let j=i,n=0;while(j>=0&&n++<=P.length){if(HEADR.includes(role[j]))return true;j=fi[j]}return false});
+      const depth=P.map((p,i)=>{let j=fi[i],n=0;while(j>=0&&n<P.length){n++;j=fi[j]}return n});
+      const ord=P.map((p,i)=>i).sort((a,b)=>depth[a]-depth[b]||a-b);
+      const chain=P.map((p,i)=>P.map((q,j)=>j).filter(j=>{let k=j,n=0;while(k>=0&&n++<=P.length){if(k===i)return true;k=fi[k]}return false}));
+      EG={n:P.length,mw,mh,fi,role,hg,ord,chain,wr:[],g:[],im:[],S:P.map(()=>({a:0,v:0})),WT:[],pts:[],bb:[],pv:P.map(p=>{const s=p.s||1;return[(p.ox+p.w*s*p.px/100)/mw*100,(p.oy+p.h*s*p.py/100)/mh*100]}),
+        arm:{},neck:null,no:'',up:false,ld:0,gv:0};
       P.forEach((p,i)=>{
-        const w=document.createElement('div'),im=new Image(),sc=p.s||1;
-        w.style.cssText=`position:absolute;inset:0;pointer-events:none;z-index:${i};transform-origin:0 0`;
-        if(fi[i]>=0){const q=P[fi[i]],qs=q.s||1;w.style.transformOrigin=`${(q.ox+q.w*qs*q.px/100)/mw*100}% ${(q.oy+q.h*qs*q.py/100)/mh*100}%`}
+        const g=document.createElement('div'),w=document.createElement('div'),im=new Image(),sc=p.s||1;
+        g.style.cssText=`position:absolute;inset:0;pointer-events:none;z-index:${i}`;
+        w.style.cssText='position:absolute;inset:0;pointer-events:none;transform-origin:0 0';
         im.draggable=false;im.src=p.src;
         im.style.cssText=`position:absolute;max-width:none;left:${p.ox/mw*100}%;top:${p.oy/mh*100}%;width:${p.w*sc/mw*100}%;height:${p.h*sc/mh*100}%;transform-origin:${p.px}% ${p.py}%`;
-        im.onload=()=>{try{ /* หาขอบเขตของชิ้นส่วนเพื่อรู้ความยาวแขน */
+        im.onload=()=>{try{ /* สแกนขอบเขตจริงของภาพ เพื่อรู้ปลายแขน/ขอบหัว */
           const cw=Math.min(160,im.naturalWidth),f=cw/im.naturalWidth,chh=Math.max(1,Math.round(im.naturalHeight*f)),cv=document.createElement('canvas');cv.width=cw;cv.height=chh;
-          const cx=cv.getContext('2d');cx.drawImage(im,0,0,cw,chh);const D=cx.getImageData(0,0,cw,chh).data;let x0=cw,y0=chh,x1=-1,y1=-1;
-          for(let y=0;y<chh;y++)for(let x=0;x<cw;x++)if(D[(y*cw+x)*4+3]>20){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
-          if(x1>=0){const sx=p.w/cw,sy=p.h/chh,pxx=p.px/100*p.w,pyy=p.py/100*p.h;
-            EG.len[i]=Math.max(...[[x0,y0],[x1,y0],[x0,y1],[x1,y1]].map(c=>Math.hypot(c[0]*sx-pxx,c[1]*sy-pyy)))*sc}}catch(e){}};
-        w.appendChild(im);rg.appendChild(w);EG.wr.push(w);EG.im.push(im)});
-      AN={head:{x:20,y:0,w:60,h:30},torso:{x:15,y:28,w:70,h:38},legs:{x:15,y:60,w:70,h:40},char:{x:0,y:0,w:100,h:100}};
+          const cx=cv.getContext('2d');cx.drawImage(im,0,0,cw,chh);const D=cx.getImageData(0,0,cw,chh).data,pts=[],cT=new Array(cw).fill(-1),cB=new Array(cw).fill(-1);
+          let x0=cw,y0=chh,x1=-1,y1=-1;
+          for(let y=0;y<chh;y++){let l=-1,r=-1;for(let x=0;x<cw;x++)if(D[(y*cw+x)*4+3]>20){if(l<0)l=x;r=x;if(cT[x]<0)cT[x]=y;cB[x]=y;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+            if(l>=0){pts.push([l,y],[r+1,y+1])}}
+          for(let x=0;x<cw;x++)if(cT[x]>=0)pts.push([x,cT[x]],[x+1,cB[x]+1]);
+          if(x1>=0){const X=a=>p.ox+a[0]/cw*p.w*sc,Y=a=>p.oy+a[1]/chh*p.h*sc;
+            EG.pts[i]=pts.map(a=>[X(a),Y(a)]);EG.bb[i]=[X([x0,0]),Y([0,y0]),X([x1+1,0]),Y([0,y1+1])];EG.ld++}}catch(e){}};
+        w.appendChild(im);g.appendChild(w);rg.appendChild(g);EG.wr.push(w);EG.g.push(g);EG.im.push(im)});
+      hd=document.createElement('div');hd.style.cssText=`position:absolute;inset:0;pointer-events:none;z-index:${P.length+4}`;rg.appendChild(hd);
+      const hi=role.indexOf('head');if(hi>=0)E.head=EG.im[hi];
+      const rcb=i=>rcOf(P[i]),ixr=rs=>role.map((r,i)=>rs.includes(r)?i:-1).filter(i=>i>=0),
+        pc=b=>b?{x:b[0]/mw*100,y:b[1]/mh*100,w:(b[2]-b[0])/mw*100,h:(b[3]-b[1])/mh*100}:null;
+      AN={head:pc(unionOf(ixr(['head']),rcb))||pc(unionOf(ixr(['head','face','eyes']),rcb))||{x:20,y:0,w:60,h:30},
+        torso:pc(unionOf(ixr(['cloth']),rcb))||pc(unionOf(ixr(['body']),rcb))||{x:15,y:28,w:70,h:38},
+        legs:pc(unionOf(ixr(['body']),rcb))||{x:15,y:60,w:70,h:40},char:{x:0,y:0,w:100,h:100}};
+      geom();
     }else if(d.type==='single'){
       E.body=mk(rg,{src:d.src,x:0,y:0,w:100,h:100,ox:50,oy:100},1);
       AN={head:{x:20,y:0,w:60,h:30},torso:{x:15,y:28,w:70,h:38},legs:{x:15,y:60,w:70,h:40},char:{x:0,y:0,w:100,h:100}};
@@ -433,7 +475,7 @@ function makeChar(box){
       [['head',1],['eyes',2],['hair',3]].forEach(a=>E[a[0]]=mk(hd,P[a[0]],a[1]));
       AN={head:P.head,torso:P.hoodie,legs:P.body,char:{x:0,y:0,w:100,h:100}};
       /* ฟิสิกส์ลาก + แขนยกจับนิ้ว (จาก lobby-game.html) */
-      RIG=true;ASP=d.ar||CAN_AR;rg.style.transformOrigin='0 0';
+      RIG=true;ASP=d.ar||CAN_AR;
       const mkArm=(k,side)=>{const p=P[k],fx=side<0?.25:.75,tx=side<0?.152:.848;
         const px=(p.x+p.w*fx)*ASP,py=p.y+p.h*.152;
         return{k,side,rx:(p.x+p.w*tx)*ASP-px,ry:p.y+p.h*.983-py,px,py}};
@@ -451,67 +493,71 @@ function makeChar(box){
     const fx=c.vx+c.ex*.25,step=c.mv?Math.abs(Math.sin(t*10)):0;
     c.hv+=(-60*c.ha-5*c.hv-fx*.35-c.vy*.08-(c.lx-c.pl)/k*5)*k;c.ha=clamp(c.ha+c.hv*k,-22,22);c.pl=c.lx;
     const sq=1+clamp(-c.vy*.0016,-.12,.12),br=1+.012*Math.sin(t*2.2);
-    if(RIG){
-      /* --- ลำตัวห้อยเหมือนถูกดึง: จุดที่จับ = จุดหมุน, ลำตัวแกว่งตามหลังนิ้ว --- */
+    if(PHYS){
+      /* --- ลำตัวห้อยเหมือนถูกดึง: จุดที่จับ = จุดหมุน, ลำตัวแกว่งตามหลังนิ้ว (ใช้กับตัวละครทุกแบบ) --- */
       if(c.drag){const f=1-Math.min(1,6*k);c.fvx*=f;c.fvy*=f}else{c.fvx=c.fvy=0}
-      const lever=clamp((55-c.gy)/50,-1,1.1);
+      const lever=clamp((MID-c.gy)/50,-1,1.1);
       const thT=c.drag?clamp(c.fvx*.022*lever,-38,38):0;
       c.tw+=((c.drag?230:150)*(thT-c.th)-(c.drag?11:7.5)*c.tw)*k;c.th=clamp(c.th+c.tw*k,-48,48);
-      const wh=clamp((c.gy-34)/16,0,1);
+      const wh=clamp((c.gy-HY0)/16,0,1);
       const hT=(1-wh)*(-.6*c.th)+(c.drag?wh*-clamp(c.fvx*.02,-26,26):0);
       c.hw+=(260*(hT-c.hr)-14*c.hw)*k;c.hr=clamp(c.hr+c.hw*k,-40,40);
       const lean=(c.drag?0:clamp(c.vx*.12,-12,12))+c.mv*4;
       rg.style.transform=`translate(${c.x}%,${c.y-step*1.6}%) translate(50%,100%) rotate(${lean}deg) scale(${2-sq},${sq*br}) translate(-50%,-100%) translate(${c.gx}%,${c.gy}%) rotate(${c.th}deg) translate(${-c.gx}%,${-c.gy}%)`;
-      hd.style.transform=`rotate(${c.lx*3+Math.sin(t*1.3)*.8+c.hr}deg)`;
-      /* --- มือ: ยกแขนขึ้นไปหานิ้วที่แตะ --- */
-      c.rq+=((c.drag?1:0)-c.rq)*Math.min(1,(c.drag?13:8)*k);
+      const hdRot=c.lx*3+Math.sin(t*1.3)*.8+c.hr;
+      /* --- มือ: ยกแขนขึ้นไปหานิ้วที่แตะ (ตัวหุ่น 7 ชิ้นยกเฉพาะตอนลาก, ตัวหลายชิ้นยกตอนแตะค้างด้วย) --- */
+      c.rq+=(((RIG?c.drag:(c.drag||!!c.tp))?1:0)-c.rq)*Math.min(1,(c.drag?13:8)*k);
       const q=c.rq<.004?0:c.rq,up=q>.02;
-      ARMS.forEach(a=>{const el=E[a.k];
-        if(!q){if(c.armUp){el.style.transform='';el.style.zIndex=1}return}
-        const sp=2.3+7*(1-wh),vx=c.gx*ASP+a.side*sp-a.px,vy=c.gy+1+4*(1-wh)-a.py,len=Math.hypot(vx,vy);
-        const sc=clamp(Math.sqrt(Math.max(0,len*len-a.rx*a.rx))/a.ry,.75,1.55);
-        let th=(Math.atan2(vy,vx)-Math.atan2(a.ry*sc,a.rx))*DEG;th=((th+540)%360)-180;
-        el.style.transform=`rotate(${th*q}deg) scale(1,${1+(sc-1)*q})`;el.style.zIndex=up?7:1});
-      c.armUp=q>0;
-      E.head.style.transform=`translate(${c.lx*1.8}%,${c.ly*1.2}%)`;
-      E.eyes.style.transform=`translate(${c.lx*6}%,${c.ly*7}%) scaleY(${(t%3.7)>3.58?.1:1})`;
-      E.hair.style.transform=`translate(${c.lx*2.5}%,${c.ly*1.5}%) rotate(${c.ha+Math.sin(t*1.6)*1.2}deg)`;
-      E.hoodie.style.transform=`rotate(${c.ha*.12}deg)`;
-    }else{
-      rg.style.transform=`translate(${c.x}%,${c.y-step*1.6}%) rotate(${clamp(c.vx*.12,-12,12)+c.mv*4}deg) scale(${2-sq},${sq*br})`;
-      if(hd)hd.style.transform=`rotate(${c.lx*3+Math.sin(t*1.3)*.8}deg)`;
-      if(E.head)E.head.style.transform=`translate(${c.lx*1.8}%,${c.ly*1.2}%)`;
-      if(E.eyes)E.eyes.style.transform=`translate(${c.lx*6}%,${c.ly*7}%) scaleY(${(t%3.7)>3.58?.1:1})`;
-      if(E.hair)E.hair.style.transform=`translate(${c.lx*2.5}%,${c.ly*1.5}%) rotate(${c.ha+Math.sin(t*1.6)*1.2}deg)`;
-      if(E.hoodie)E.hoodie.style.transform=`rotate(${c.ha*.12}deg)`;
-      if(EG)eng(t,k,clamp(c.vx*.12,-12,12)+c.mv*4)
+      if(RIG){
+        hd.style.transform=`rotate(${hdRot}deg)`;
+        ARMS.forEach(a=>{const el=E[a.k];
+          if(!q){if(c.armUp){el.style.transform='';el.style.zIndex=1}return}
+          const sp=2.3+7*(1-wh),vx=c.gx*ASP+a.side*sp-a.px,vy=c.gy+1+4*(1-wh)-a.py,len=Math.hypot(vx,vy);
+          const sc=clamp(Math.sqrt(Math.max(0,len*len-a.rx*a.rx))/a.ry,.75,1.55);
+          let th=(Math.atan2(vy,vx)-Math.atan2(a.ry*sc,a.rx))*DEG;th=((th+540)%360)-180;
+          el.style.transform=`rotate(${th*q}deg) scale(1,${1+(sc-1)*q})`;el.style.zIndex=up?7:1});
+        c.armUp=q>0;
+        E.head.style.transform=`translate(${c.lx*1.8}%,${c.ly*1.2}%)`;
+        E.eyes.style.transform=`translate(${c.lx*6}%,${c.ly*7}%) scaleY(${(t%3.7)>3.58?.1:1})`;
+        E.hair.style.transform=`translate(${c.lx*2.5}%,${c.ly*1.5}%) rotate(${c.ha+Math.sin(t*1.6)*1.2}deg)`;
+        E.hoodie.style.transform=`rotate(${c.ha*.12}deg)`;
+      }else if(EG)eng(t,k,hdRot,wh,q);
     }
   }
-  /* เอนจินหุ่นจากโปรแกรมต่อชิ้นส่วน: breathe/bob/swing/blink + follow (ข้อต่อ) + แขนยืดไปจับจุดที่แตะ */
-  const ARM=/แขน|arm|hand|มือ/i;
-  function eng(t,k,rot){
-    const P=cur.cfg.parts,G=EG,br=box.getBoundingClientRect(),W=br.width,H=br.height;if(!W||!H)return;
-    const fit=W/G.mw,vx=c.vx*W/100,vy=c.vy*H/100;
+  /* เอนจินหุ่นหลายชิ้น: ขยับตามบทบาทของชิ้น (หัว/ตา/ผม/เสื้อ/แขน) เหมือนตัวหลัก + ท่าเสริมต่อชิ้น breathe/bob/swing/blink + follow (ข้อต่อ) */
+  const MOT=['','body','cap','arm'];
+  function eng(t,k,hdRot,wh,q){
+    const P=cur.cfg.parts,G=EG;if(G.gv!==G.ld){G.gv=G.ld;geom()}
+    const W=box.clientWidth||1,H=box.clientHeight||1,vx=c.vx*W/100,vy=c.vy*H/100,mw=G.mw,mh=G.mh,up=q>.02,bl=(t%3.7)>3.58?.1:1,hdT=`rotate(${hdRot}deg)`;
     if(c.kick){G.S.forEach(s=>s.v+=(Math.random()-.5)*160);c.kick=0}
-    let pick=-1;
-    if(c.tp){let bd=1e9;P.forEach((p,i)=>{if(G.fi[i]>=0||!ARM.test(p.name||''))return;const sc=p.s||1,x=br.left+(p.ox+p.w*sc*p.px/100)*fit,d=Math.abs(c.tp.x-x);if(d<bd){bd=d;pick=i}})}
-    [0,1].forEach(pass=>P.forEach((p,i)=>{
-      const isF=G.fi[i]>=0;if((pass===0)===isF)return;
-      const s=G.S[i],a=(p.amp==null?50:p.amp)/50,sc=p.s||1;let r=0,ty=0,sY=1;
-      if(p.motion==='breathe')sY=1+.02*a*Math.sin(t*2.2);
-      else if(p.motion==='bob')ty=Math.sin(t*2+i)*4*a;
-      else if(p.motion==='swing'){s.v+=(-vx*.5*a-vy*.15*a-70*s.a-7*s.v)*k;s.a+=s.v*k;r=s.a+Math.sin(t*1.5+i)*2*a}
-      else if(p.motion==='blink')sY=((t+i*.37)%3.6)>3.48?.1:1;
-      if(!isF&&ARM.test(p.name||'')){
-        const R=G.R[i];let ta=0,ts=1;
-        if(pick===i){
-          const px=br.left+(p.ox+p.w*sc*p.px/100)*fit,py=br.top+(p.oy+p.h*sc*p.py/100)*fit,dx=c.tp.x-px,dy=c.tp.y-py,dist=Math.hypot(dx,dy);
-          ta=Math.atan2(-dx,dy)*180/Math.PI-rot-r;if(ta>180)ta-=360;if(ta<-180)ta+=360;
-          ts=G.len[i]?clamp(dist/(G.len[i]*fit),.8,2.2):1}
-        R.v+=(-220*(R.a-ta)-18*R.v)*k;R.a+=R.v*k;R.sv+=(-260*(R.s-ts)-20*R.sv)*k;R.s+=R.sv*k;
-        r+=R.a;sY*=clamp(R.s,.7,2.4)}
-      const ts=`translateY(${ty}px) rotate(${r}deg) scale(1,${sY})`;
-      G.im[i].style.transform=ts;G.T[i]=ts;G.wr[i].style.transform=isF?G.T[G.fi[i]]:''}))
+    hd.style.transform=G.neck?hdT:'';
+    G.ord.forEach(i=>{
+      const p=P[i],isF=G.fi[i]>=0,s=G.S[i],a=(p.amp==null?50:p.amp)/50,sc=p.s||1,ro=G.role[i];
+      let r=0,ty=0,sY=1,dx=0,dy=0,arm='';
+      if(ro==='head'){dx=c.lx*1.8;dy=c.ly*1.2}
+      else if(ro==='face'){dx=c.lx*4;dy=c.ly*4.5}
+      else if(ro==='eyes'){dx=c.lx*6;dy=c.ly*7;sY=bl}
+      else if(ro==='hair'){dx=c.lx*2.5;dy=c.ly*1.5;r=c.ha+Math.sin(t*1.6)*1.2}
+      else if(ro==='cloth')r=c.ha*.12;
+      if(MOT.includes(ro)){
+        if(p.motion==='breathe')sY=1+.02*a*Math.sin(t*2.2);
+        else if(p.motion==='bob')ty=Math.sin(t*2+i)*4*a;
+        else if(p.motion==='swing'){s.v+=(-vx*.5*a-vy*.15*a-70*s.a-7*s.v)*k;s.a+=s.v*k;r=s.a+Math.sin(t*1.5+i)*2*a}
+        else if(p.motion==='blink')sY=((t+i*.37)%3.6)>3.48?.1:1;
+        if(ro==='arm')r*=1-q}
+      const A=G.arm[i];
+      if(A&&q){ /* ยกแขน (ทั้งสายข้อต่อ) ไปหาจุดที่นิ้วจับ แล้วยืดให้ถึง */
+        const spD=(2.3+7*(1-wh))*mh/100,tx=c.gx/100*mw+A.side*spD,tY=c.gy/100*mh+(1+4*(1-wh))*mh/100,
+          ax=tx-A.Px,ay=tY-A.Py,len=Math.hypot(ax,ay),st=clamp(len/A.L0,.75,1.55),a0=A.a0*DEG;
+        let th=(Math.atan2(ay,ax)-A.a0)*DEG;th=((th+540)%360)-180;
+        arm=`rotate(${th*q}deg) rotate(${a0}deg) scale(${1+(st-1)*q},1) rotate(${-a0}deg) `}
+      const rest=`translateY(${ty}px) rotate(${r}deg) ${arm}scale(1,${sY})`,
+        ti=(dx||dy?`translate(${dx}%,${dy}%) `:'')+rest,tb=(dx||dy?`translate(${dx*p.w*sc/mw}%,${dy*p.h*sc/mh}%) `:'')+rest,pp=G.pv[i];
+      G.im[i].style.transform=ti;
+      G.wr[i].style.transform=isF?G.WT[G.fi[i]]:'';
+      G.WT[i]=(isF?G.WT[G.fi[i]]+' ':'')+`translate(${pp[0]}%,${pp[1]}%) ${tb} translate(${-pp[0]}%,${-pp[1]}%)`;
+      if(G.hg[i])G.g[i].style.transform=hdT});
+    if(up!==G.up){G.up=up;Object.keys(G.arm).forEach(i=>G.arm[i].chain.forEach(j=>G.g[j].style.zIndex=up?G.n+6:j))}
   }
   function look(px,py){const r=(E.head||E.body||rg).getBoundingClientRect();c.tx=clamp((px-r.left-r.width/2)/180,-1,1);c.ty=clamp((py-r.top-r.height/2)/220,-1,1)}
   // เริ่มจับ: จดตำแหน่งที่นิ้วแตะ (หน่วย % ของตัวละคร) ไว้เป็นจุดหมุนและจุดที่มือจะยื่นไปหา
@@ -527,7 +573,7 @@ const petW=()=>PET_BASE*S.scale/100,petH=()=>petW()/pet.ar();
 function tap(ch,withSay){ch.c.vy=-140;ch.c.hv+=(Math.random()-.5)*90;ch.c.kick=1;if(withSay){const L=(ch.lines&&ch.lines())||lines;say.textContent=L[Math.random()*L.length|0];say.classList.add('on');clearTimeout(sayT);sayT=setTimeout(()=>say.classList.remove('on'),1500)}}
 function bindDrag(el,ch,moveFn,canDrag){
   let on=false,px=0,py=0,pt=0,mv=0;
-  el.addEventListener('pointerdown',e=>{ch.c.tp={x:e.clientX,y:e.clientY};on=true;mv=0;px=e.clientX;py=e.clientY;pt=performance.now();e.stopPropagation();el.setPointerCapture(e.pointerId);ch.c.drag=canDrag();if(ch.c.drag)ch.grab(e.clientX,e.clientY)});
+  el.addEventListener('pointerdown',e=>{ch.c.tp={x:e.clientX,y:e.clientY};on=true;mv=0;px=e.clientX;py=e.clientY;pt=performance.now();e.stopPropagation();el.setPointerCapture(e.pointerId);ch.c.drag=canDrag();ch.grab(e.clientX,e.clientY)});
   el.addEventListener('pointermove',e=>{if(!on)return;ch.c.tp={x:e.clientX,y:e.clientY};const n=performance.now(),d=Math.max(.008,(n-pt)/1000),dx=e.clientX-px,dy=e.clientY-py;
     if(canDrag()){moveFn(dx,dy,d);ch.pull(dx/d,dy/d)}mv+=Math.abs(dx)+Math.abs(dy);px=e.clientX;py=e.clientY;pt=n});
   const up=()=>{ch.c.tp=null;if(!on)return;on=false;ch.c.drag=false;ch.c.ex=0;if(mv<8)tap(ch,ch===main)};
@@ -598,7 +644,7 @@ $('#lockB').onclick=()=>{S.locked=!S.locked;applyPref();savePref()};
 
 /* ===== ตัวละคร / สวมใส่ / เพศ ===== */
 const fits=(it,ch)=>!it.gender||it.gender==='any'||it.gender===ch.gender;
-const engAr=cf=>{let w=1,h=1;cf.parts.forEach(p=>{w=Math.max(w,p.w);h=Math.max(h,p.h)});return w/h};
+const engAr=cf=>{if(cf.cw>0&&cf.ch>0)return cf.cw/cf.ch;let w=1,h=1;cf.parts.forEach(p=>{w=Math.max(w,p.w);h=Math.max(h,p.h)});return w/h};
 function charDef(id){
   if(tmpChar)return tmpChar;id=+id||0;if(!id)return DEFAULT_DEF;
   const it=items.find(i=>i.id===id&&i.slot==='character');if(!it||!it.char_data)return DEFAULT_DEF;
@@ -768,7 +814,7 @@ async function drawAdmin(){
     <input class="fld" id="c_price" type="number" min="0" placeholder="ราคา (คริสตัล) 0 = ฟรี" value="${e.price}">
     <div class="lbl"><span>รูปแบบตัวละคร</span></div>
     <select class="fld" id="c_type"><option value="file" ${e.id&&d.type==='single'?'':'selected'}>ไฟล์ตัวละคร (character.html) จากเครื่องมือต่อชิ้นส่วน</option><option value="single" ${e.id&&d.type==='single'?'selected':''}>ภาพเต็มตัว (ภาพเดียว)</option><option value="rig">แยก 7 ชิ้น (อัปโหลดทีละรูป)</option></select>
-    <div id="c_filebox"><input class="fld" id="c_json" type="file" accept=".html,.htm,.json,.txt,.js,text/html,application/json,text/plain"><p class="mut">เลือกไฟล์ character.html ที่ดาวน์โหลดจากเครื่องมือต่อชิ้นส่วนของคุณ (ชิ้นส่วน ข้อต่อ และการขยับถูกอ่านจากไฟล์นี้ทั้งหมด) ${(d.type==='rig'||d.type==='engine')?'· มีตัวละครนี้อยู่แล้ว ไม่เลือกไฟล์ใหม่ = ใช้ของเดิม':''}</p></div>
+    <div id="c_filebox"><input class="fld" id="c_json" type="file" accept=".html,.htm,.json,.txt,.js,text/html,application/json,text/plain"><p class="mut">เลือกไฟล์ character.html ที่ดาวน์โหลดจากเครื่องมือต่อชิ้นส่วนของคุณ (กี่ชิ้นก็ได้ ไม่จำกัด 7 ชิ้น) ระบบรู้บทบาทจากชื่อชิ้น ให้ตั้งชื่อมีคำว่า แขน/มือ/หัว/หน้า/ตา/ผม/เสื้อ/ลำตัว/ขา แล้วจะขยับเหมือนตัวหลัก (มือยกไปหานิ้ว หัวหันตาม ตากะพริบ ผมแกว่ง ลำตัวห้อยตามนิ้ว) ${(d.type==='rig'||d.type==='engine')?'· มีตัวละครนี้อยู่แล้ว ไม่เลือกไฟล์ใหม่ = ใช้ของเดิม':''}</p></div>
     <div id="c_single"><input class="fld" id="c_file" type="file" accept="image/*"><p class="mut">PNG พื้นหลังโปร่งใส ตัวละครยืนเต็มภาพ</p></div>
     <div id="c_rig" class="hidden">${TEMPLATE_KEYS.map(k=>`<div class="lbl"><span>${PART_TH[k]}${d.parts&&d.parts[k]?' (มีแล้ว)':''}</span></div><input class="fld" type="file" accept="image/*" data-part="${k}">`).join('')}
     <p class="mut">ต้องวางตำแหน่งชิ้นส่วนให้ตรงกับตัวละครหลัก</p></div>
@@ -815,8 +861,9 @@ function engineOf(o){
   if(!o||!Array.isArray(o.parts)||!o.parts.length)return null;
   if(!o.parts.every(p=>p&&p.src&&isFinite(+p.w)&&isFinite(+p.h)&&p.px!=null))return null;
   const parts=o.parts.map((p,i)=>({id:p.id||('p'+i),name:String(p.name||('ชิ้น '+(i+1))),src:p.src,w:+p.w,h:+p.h,ox:+p.ox||0,oy:+p.oy||0,s:+p.s||1,px:+p.px,py:+p.py,
-    motion:p.motion||'none',amp:p.amp==null?50:+p.amp,follow:p.follow||''}));
-  return{engine:true,cfg:{parts,lines:Array.isArray(o.lines)?o.lines.filter(x=>typeof x==='string').slice(0,12):[]}}}
+    motion:p.motion||'none',amp:p.amp==null?50:+p.amp,follow:p.follow||'',role:p.role||''}));
+  const cfg={parts,lines:Array.isArray(o.lines)?o.lines.filter(x=>typeof x==='string').slice(0,12):[]};if(+o.cw>0&&+o.ch>0){cfg.cw=+o.cw;cfg.ch=+o.ch}
+  return{engine:true,cfg}}
 function parseRigText(txt){
   let o=null;txt=String(txt||'').replace(/^\uFEFF/,'').trim();
   const ci=txt.search(/\bCFG\s*=\s*\{/);   /* ไฟล์ character.html ที่ส่งออกจากเครื่องมือต่อชิ้นส่วน */
@@ -831,7 +878,11 @@ function parseRigText(txt){
   const parts={};
   arr.forEach(p=>{const k=p.k||p.key||p.name||p.id;if(k)parts[k]={k,src:p.src||p.image||p.url,x:+p.x,y:+p.y,w:+p.w,h:+p.h,ox:p.ox==null?50:+p.ox,oy:p.oy==null?50:+p.oy}});
   const miss=TEMPLATE_KEYS.filter(k=>!parts[k]||!parts[k].src||[parts[k].x,parts[k].y,parts[k].w,parts[k].h].some(v=>!isFinite(v)));
-  if(miss.length)throw new Error('ไฟล์ขาดชิ้นส่วน: '+miss.map(k=>PART_TH[k]+' ('+k+')').join(', '));
+  if(miss.length){ /* ไม่ใช่ชุด 7 ชิ้นมาตรฐาน -> ใช้เป็นหุ่นหลายชิ้น (กี่ชิ้นก็ได้) ลำดับในไฟล์ = ลำดับซ้อนภาพ */
+    const ar0=+o.ar>0?+o.ar:(+o.width>0&&+o.height>0?+o.width/+o.height:CAN_AR),cw=+(ar0*100).toFixed(3),ch=100;
+    const ok=Object.values(parts).filter(p=>p.src&&[p.x,p.y,p.w,p.h].every(isFinite));
+    if(!ok.length)throw new Error('ไฟล์ไม่มีชิ้นส่วนที่ใช้ได้ (ต้องมี src, x, y, w, h)');
+    return{engine:true,cfg:{cw,ch,lines:[],parts:ok.map(p=>({id:p.k,name:p.k,src:p.src,w:p.w*cw/100,h:p.h*ch/100,ox:p.x*cw/100,oy:p.y*ch/100,s:1,px:p.ox,py:p.oy,motion:'none',amp:50,follow:'',role:''}))}}}
   const nk=Array.isArray(o.neck)&&o.neck.length>=2&&isFinite(+o.neck[0])&&isFinite(+o.neck[1])?[+o.neck[0],+o.neck[1]]:M.neck;
   const ar=+o.ar>0?+o.ar:(+o.width>0&&+o.height>0?+o.width/+o.height:CAN_AR);
   return{parts:Object.fromEntries(TEMPLATE_KEYS.map(k=>[k,parts[k]])),neck:nk,ar:+ar.toFixed(4)}}
