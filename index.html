@@ -258,7 +258,7 @@ let curOrder=null;
 sheetEl.addEventListener('click',e=>{const b=e.target.closest('[data-pay]');if(!b)return;
   guard(async()=>{const p=pkgs.find(x=>x.id===+b.dataset.pay);curOrder=await rpc('cg_create_order',{p_package:p.id,p_method:'promptpay'});
     openSheet(`<h2>โอนเงิน ฿${p.price}<button class="x" data-x>✕</button></h2><div id="qrb" style="text-align:center;margin:8px 0"></div>
-    <p class="mut" style="text-align:center">โอน ${p.price} บาท ตามยอดนี้ แล้วแนบสลิป</p><input class="fld" type="file" accept="image/*" id="slip"><button class="btn" style="width:100%;margin-top:6px" data-slip="1">ส่งสลิป</button>`);
+    <p class="mut" style="text-align:center">โอน ${p.price} บาท ตามยอดนี้ แล้วแนบสลิป</p><input class="fld" type="file" id="slip"><button class="btn" style="width:100%;margin-top:6px" data-slip="1">ส่งสลิป</button>`);
     const qb=$('#qrb');if(CFG.promptpay_id)new QRCode(qb,{text:ppay(CFG.promptpay_id,p.price),width:210,height:210});
     else if(CFG.qr_image_url)qb.innerHTML=`<img src="${esc(CFG.qr_image_url)}" style="max-width:230px;border-radius:12px">`;else qb.innerHTML='<p class="mut">ร้านยังไม่ได้ตั้งค่า QR</p>'})});
 sheetEl.addEventListener('click',e=>{if(!e.target.closest('[data-slip]'))return;const f=$('#slip').files[0];if(!f)return toast('แนบสลิปก่อน',1);
@@ -277,7 +277,7 @@ async function drawAdmin(){
     <input class="fld" id="f_name" placeholder="ชื่อไอเทม" value="${esc(e.name)}">
     <select class="fld" id="f_slot">${Object.keys(SLOTS).map(k=>`<option value="${k}" ${k===e.slot?'selected':''}>${SLOTS[k]}</option>`).join('')}</select>
     <input class="fld" id="f_price" type="number" min="0" placeholder="ราคา (คริสตัล)" value="${e.price}">
-    <input class="fld" id="f_file" type="file" accept="image/*">
+    <input class="fld" id="f_file" type="file">
     <select class="fld" id="f_anchor">${[['head','ติดหัว'],['torso','ติดลำตัว'],['legs','ติดขา'],['char','ทั้งตัว']].map(a=>`<option value="${a[0]}" ${a[0]===e.anchor?'selected':''}>${a[1]}</option>`).join('')}</select>
     <div class="lbl"><span>ซ้าย-ขวา</span><span id="v_ox">${e.ox}</span></div><input type="range" id="f_ox" min="-100" max="200" step="0.5" value="${e.ox}">
     <div class="lbl"><span>บน-ล่าง</span><span id="v_oy">${e.oy}</span></div><input type="range" id="f_oy" min="-150" max="250" step="0.5" value="${e.oy}">
@@ -395,19 +395,46 @@ let admCache={};const AC=async(k,f)=>admCache[k]||(admCache[k]=await f());
 async function guard(fn){if(busy)return;busy=true;admCache={};try{return await fn()}catch(e){toast(e.message||'เกิดข้อผิดพลาด',1)}finally{busy=false}}
 
 /* ===== ตัวละครหุ่นประกอบ (รองรับหลายตัวละคร: แยก 7 ชิ้น หรือภาพเดียว) ===== */
+/* ===== เอฟเฟกต์เคลื่อนไหว (ไฟล์ .json จากตัวสร้างเอฟเฟกต์) ===== */
+const FXD={x:30,y:25,w:40,rot:0,sx:1,px:50,py:50,op:1,fl:0,ms:120};
+const FXM={flap:(a,s,t)=>({mx:1-.45*a*(.5+.5*Math.sin(t*8*s)),mr:7*a*Math.sin(t*8*s)}),float:(a,s,t,h)=>({ty:h*.015*a*Math.sin(t*2*s)}),pulse:(a,s,t)=>({ms:1+.12*a*Math.sin(t*4*s)}),spin:(a,s,t)=>({mr:t*120*s}),sway:(a,s,t)=>({mr:10*a*Math.sin(t*2.5*s)}),flick:(a,s,t)=>({mo:Math.max(0,1-.7*a*Math.abs(Math.sin(t*17*s)*Math.sin(t*5.3*s)))})};
+function fxClean(o){   /* ตรวจ/ล้างไฟล์เอฟเฟกต์ให้ปลอดภัยก่อนใช้ */
+  if(!o||!Array.isArray(o.layers))throw new Error('ไฟล์นี้ไม่ใช่ไฟล์เอฟเฟกต์ (ไม่มี layers) ให้ใช้ไฟล์ .json ที่ส่งออกจากตัวสร้างเอฟเฟกต์');
+  const num=(v,d)=>isFinite(+v)&&v!==null&&v!==''?+v:d,okSrc=s=>typeof s==='string'&&/^(data:image\/|https?:\/\/|blob:)/i.test(s);
+  const layers=o.layers.slice(0,24).map(l=>({name:String(l.name||'ชั้น').slice(0,24),back:l.back?1:0,motion:FXM[l.motion]?l.motion:'none',amp:num(l.amp,50),spd:num(l.spd,50),
+    frames:(Array.isArray(l.frames)?l.frames:[]).slice(0,60).filter(f=>f&&okSrc(f.src)).map(f=>({src:f.src,x:num(f.x,FXD.x),y:num(f.y,FXD.y),w:num(f.w,FXD.w),rot:num(f.rot,0),sx:num(f.sx,1),px:num(f.px,50),py:num(f.py,50),op:num(f.op,1),fl:f.fl?1:0,ms:Math.max(30,num(f.ms,120))}))})).filter(l=>l.frames.length);
+  if(!layers.length)throw new Error('ไฟล์เอฟเฟกต์นี้ไม่มีรูปภาพ');
+  return{name:String(o.name||'').slice(0,40),loop:o.loop==='pp'?'pp':'loop',tween:o.tween?1:0,ar:+o.ar>0?+o.ar:0,layers}}
+/* สร้างเลเยอร์ของเอฟเฟกต์ใส่ในกล่อง par ของตัวละคร คืนค่า {tick,els} */
+function fxBuild(par,fx,zb){
+  const ls=fx.layers.map((l,i)=>{const el=new Image();el.draggable=false;el.style.cssText='position:absolute;max-width:none;height:auto;pointer-events:none;user-select:none';
+    l.frames.forEach(f=>{const p=new Image();p.src=f.src});   /* โหลดเฟรมไว้ล่วงหน้า */
+    el.src=l.frames[0].src;par.appendChild(el);return{l,el,i,src:l.frames[0].src}});
+  const seq=n=>{const s=[...Array(n).keys()];return fx.loop==='pp'&&n>2?s.concat(s.slice(1,-1).reverse()):s};
+  const tick=(now,H)=>ls.forEach(({l,el,i,src:cs},ix)=>{
+    const F=l.frames,n=F.length;let f=F[0],g=null,p=0;
+    if(n>1){const s=seq(n),tot=s.reduce((a,j)=>a+F[j].ms,0);let a=now*1000%tot,k=0;while(k<s.length-1&&a>=F[s[k]].ms){a-=F[s[k]].ms;k++}f=F[s[k]];if(fx.tween){g=F[s[(k+1)%s.length]];p=a/f.ms}}
+    const V=k=>g?f[k]+(g[k]-f[k])*p:f[k],m=FXM[l.motion]?FXM[l.motion](l.amp/50,l.spd/50,now,H):{};
+    el.style.left=V('x')+'%';el.style.top=V('y')+'%';el.style.width=V('w')+'%';
+    el.style.opacity=V('op')*(m.mo==null?1:m.mo);el.style.transformOrigin=V('px')+'% '+V('py')+'%';
+    el.style.transform=`translateY(${m.ty||0}px) rotate(${V('rot')+(m.mr||0)}deg) scale(${(f.fl?-1:1)*V('sx')*(m.mx||1)*(m.ms||1)},${m.ms||1})`;
+    el.style.zIndex=l.back?-1:zb+i;
+    if(ls[ix].src!==f.src){ls[ix].src=f.src;el.src=f.src}});
+  return{tick,els:ls.map(x=>x.el)}}
 function makeChar(box){
   const rg=document.createElement('div');rg.className='rg';box.appendChild(rg);
-  let E={},hd=null,AN={},worn=[],list=[],cur=null,key='',EG=null,RIG=false,ASP=CAN_AR,ARMS=[],dsig='';
+  let E={},hd=null,AN={},worn=[],list=[],cur=null,key='',EG=null,RIG=false,ASP=CAN_AR,ARMS=[],dsig='',FXS=[];
   const DEG=180/Math.PI;
   const c={x:0,y:0,vx:0,vy:0,lx:0,ly:0,tx:0,ty:0,pl:0,ha:0,hv:0,ex:0,mv:0,drag:false,tp:null,
     th:0,tw:0,hr:0,hw:0,fvx:0,fvy:0,gx:50,gy:20,rq:0,armUp:false};
   const mk=(par,p,z)=>{const i=new Image();i.src=p.src;i.draggable=false;
     i.style.cssText=`left:${p.x}%;top:${p.y}%;width:${p.w}%;height:${p.h}%;transform-origin:${p.ox}% ${p.oy}%;z-index:${z}`;par.appendChild(i);return i};
   function dress(force){
-    const sg=list.map(it=>[it.id,it.image_url,it.anchor,it.ox,it.oy,it.sc,it.z].join(':')).join('|')+'#'+(EG?EG.n:0);
+    const sg=list.map(it=>[it.id,it.image_url,it.anchor,it.ox,it.oy,it.sc,it.z,it.fxk||''].join(':')).join('|')+'#'+(EG?EG.n:0);
     if(!force&&sg===dsig)return;dsig=sg;   /* ชุดเดิมไม่ต้องสร้างรูปใหม่ทุกครั้ง */
-    worn.forEach(i=>i.remove());worn=[];
-    list.forEach(it=>{const a=AN[it.anchor]||AN.char,i=new Image();i.src=it.image_url;i.draggable=false;
+    worn.forEach(i=>i.remove());worn=[];FXS=[];
+    list.forEach(it=>{if(it.fx){const b=fxBuild(rg,it.fx,it.z+(EG?EG.n:0));FXS.push(b);b.els.forEach(e=>worn.push(e));return}
+      const a=AN[it.anchor]||AN.char,i=new Image();i.src=it.image_url;i.draggable=false;
       i.style.cssText=`left:${a.x+a.w*it.ox/100}%;top:${a.y+a.h*it.oy/100}%;width:${a.w*it.sc/100}%;z-index:${it.z+(EG?EG.n:0)}`;
       (it.anchor==='head'&&hd?hd:rg).appendChild(i);worn.push(i)})}
   function build(d){
@@ -450,6 +477,7 @@ function makeChar(box){
   function setChar(d){if(key===d.key)return;key=d.key;build(d)}
   function setOutfit(l){list=l;dress()}
   function frame(t,dt){
+    if(FXS.length){const H=box.offsetHeight;FXS.forEach(f=>f.tick(t,H))}
     const k=Math.max(.001,Math.min(dt,.033));
     if(c.drag){c.vx*=1-Math.min(1,8*k);c.vy*=1-Math.min(1,8*k)}
     else{c.vx+=(-150*c.x-10*c.vx)*k;c.vy+=(-150*c.y-10*c.vy)*k;c.x+=c.vx*k;c.y+=c.vy*k}
@@ -589,8 +617,8 @@ const lcUid=()=>{try{T=T||getToken();return jwt().sub||''}catch(e){return ''}};
 function lcSave(){try{
   if(tmpChar||!S||!S.equipped)return;
   const ch=charDef(S.equipped.character),list=[];
-  Object.keys(S.equipped).forEach(s=>{if(['frame','banner','character'].includes(s))return;const it=items.find(i=>i.id===+S.equipped[s]);if(it&&fits(it,ch))list.push(it)});
-  const sig=ch.key+'|'+list.map(i=>[i.id,i.image_url,i.ox,i.oy,i.sc,i.z,i.anchor].join(':')).join(',')+'|'+S.scale+'|'+S.locked;
+  Object.keys(S.equipped).forEach(s=>{if(['frame','banner','character'].includes(s))return;const it=items.find(i=>i.id===+S.equipped[s]);if(it&&fits(it,ch))list.push(withFx(it))});
+  const sig=ch.key+'|'+list.map(i=>[i.fxk||'',i.id,i.image_url,i.ox,i.oy,i.sc,i.z,i.anchor].join(':')).join(',')+'|'+S.scale+'|'+S.locked;
   if(sig===lcSig)return;lcSig=sig;
   LC.set('last',{uid:lcUid(),def:ch===DEFAULT_DEF?{id:0}:ch,cd:CD[+S.equipped.character]||null,list,scale:S.scale,locked:S.locked,sig})}catch(e){}}
 (async()=>{try{
@@ -700,13 +728,16 @@ async function ensureChars(ids,force){
       const r=await sb.from('cg_items').select('rev:char_data->>rev').eq('id',id).maybeSingle();chk[id]=Date.now();
       if(!r.error&&r.data&&(r.data.rev==null||String(r.data.rev)===String(have.rev)))return}
     const r=await sb.from('cg_items').select('char_data').eq('id',id).maybeSingle();
-    if(r.data&&r.data.char_data){CD[id]=r.data.char_data;chk[id]=Date.now()}
+    if(r.data&&r.data.char_data){CD[id]=r.data.char_data;chk[id]=Date.now()}else if(r.data&&!r.error){CD[id]={type:'none',rev:0};chk[id]=Date.now()}
   }catch(e){}}))}
 const byId=id=>(tmp&&tmp.id===id)?tmp:items.find(i=>i.id===id);
 function eff(){const e={...S.equipped,...pv};if(tmp)e[tmp.slot]=tmp.id;return e}
+function withFx(it){   /* ไอเทมเอฟเฟกต์เคลื่อนไหว: แนบข้อมูลที่โหลดไว้ (ถ้ายังไม่โหลดจะแสดงเป็นรูปปกไปก่อน) */
+  if(it.slot!=='effect')return it;const d=it.id===-1?it.fxd:CD[it.id];
+  if(!d||d.type!=='fx'||!d.fx)return it;return{...it,fx:d.fx,fxk:'f'+(d.rev||it.fxk||'')}}
 function outfit(){
   const e=eff(),ch=charDef(e.character),list=[];
-  Object.keys(e).forEach(s=>{if(['frame','banner','character'].includes(s))return;const it=byId(+e[s]);if(it&&fits(it,ch))list.push(it)});
+  Object.keys(e).forEach(s=>{if(['frame','banner','character'].includes(s))return;const it=byId(+e[s]);if(it&&fits(it,ch))list.push(withFx(it))});
   main.setChar(ch);pet.setChar(ch);main.setOutfit(list);pet.setOutfit(list);
   $('.title .name').textContent=ch.name;$('.title .rare').textContent=ch.rarity;profile()}
 
@@ -758,7 +789,7 @@ async function applyState(d,force){
   if(!S.equipped||Array.isArray(S.equipped))S.equipped={};if(forceDef())delete S.equipped.character;
   if(!Array.isArray(S.owned))S.owned=[];
   await ensureExtra();
-  const cid=+S.equipped.character||0;if(cid)await ensureChars([cid],force);
+  const cid=+S.equipped.character||0,fid=+S.equipped.effect||0;await ensureChars([cid,fid],force);
   $('#cry').textContent=S.crystals.toLocaleString('en-US');applyPref();outfit();syncNative();lcLoaded=true;showChars();lcSave();
   $('#qdot').classList.toggle('hidden',!quests.some(q=>!S.claimed.includes(q.id)));
   autoClaim()}
@@ -822,11 +853,13 @@ function selectItem(id){
   if(it.slot==='character'){
     if(it.id&&!CD[it.id]){pv={};markSel();outfit();ensureChars([it.id]).then(()=>{if(sel===it.id){pv={character:it.id};outfit()}});return}
     pv={character:it.id}}
-  else if(fits(it,charDef(S.equipped.character)))pv={[it.slot]:it.id};
+  else if(fits(it,charDef(S.equipped.character))){
+    pv={[it.slot]:it.id};
+    if(it.slot==='effect'&&!CD[it.id]){markSel();outfit();ensureChars([it.id]).then(()=>{if(sel===it.id)outfit()});return}}
   else{pv={};toast('ชุดนี้สำหรับ'+GEN[it.gender]+' ใส่กับตัวละครที่เลือกไม่ได้',1)}
   markSel();outfit()}
-function doEquip(id){
-  const it=items.find(i=>i.id===id);if(!it)return;
+async function doEquip(id){
+  const it=items.find(i=>i.id===id);if(!it)return;if(it.slot==='effect'&&!CD[id])await ensureChars([id]);
   if(!fits(it,charDef(S.equipped.character)))return toast('ชุดนี้ใส่กับตัวละครที่เลือกไม่ได้',1);
   S.equipped[it.slot]=id;pv={};paintShop();lcSave();toast('สวมใส่แล้ว');
   enqueue(()=>rpc('cg_equip',{p_item:id}))}
@@ -880,19 +913,22 @@ let curOrder=null;
 sheetEl.addEventListener('click',e=>{const b=e.target.closest('[data-pay]');if(!b)return;
   guard(async()=>{const p=pkgs.find(x=>x.id===+b.dataset.pay);curOrder=await rpc('cg_create_order',{p_package:p.id,p_method:'promptpay'});
     openSheet(`<h2>โอนเงิน ฿${p.price}<button class="x" data-x>✕</button></h2><div id="qrb" style="text-align:center;margin:8px 0"></div>
-    <p class="mut" style="text-align:center">โอน ${p.price} บาท ตามยอดนี้ แล้วแนบสลิป</p><input class="fld" type="file" accept="image/*" id="slip"><button class="btn" style="width:100%;margin-top:6px" data-slip="1">ส่งสลิป</button>`);
+    <p class="mut" style="text-align:center">โอน ${p.price} บาท ตามยอดนี้ แล้วแนบสลิป</p><input class="fld" type="file" id="slip"><button class="btn" style="width:100%;margin-top:6px" data-slip="1">ส่งสลิป</button>`);
     const qb=$('#qrb');if(CFG.promptpay_id)new QRCode(qb,{text:ppay(CFG.promptpay_id,p.price),width:210,height:210});
     else if(CFG.qr_image_url)qb.innerHTML=`<img src="${esc(CFG.qr_image_url)}" style="max-width:230px;border-radius:12px">`;else qb.innerHTML='<p class="mut">ร้านยังไม่ได้ตั้งค่า QR</p>'})});
-sheetEl.addEventListener('click',e=>{if(!e.target.closest('[data-slip]'))return;const f=$('#slip').files[0];if(!f)return toast('แนบสลิปก่อน',1);
+sheetEl.addEventListener('click',e=>{if(!e.target.closest('[data-slip]'))return;const f=$('#slip').files[0];if(!f)return toast('แนบสลิปก่อน',1);if(!isImgFile(f))return toast('ไฟล์สลิปต้องเป็นรูปภาพ',1);
   guard(async()=>{const path=U.id+'/'+Date.now()+'.'+((f.name.split('.').pop()||'jpg').replace(/\W/g,''));
-    const up=await sb.storage.from('slips').upload(path,f);if(up.error)throw new Error('อัปโหลดสลิปไม่สำเร็จ');
+    const up=await sb.storage.from('slips').upload(path,f,{contentType:imgMime(f)});if(up.error)throw new Error('อัปโหลดสลิปไม่สำเร็จ');
     await rpc('cg_attach_slip',{p_order:curOrder,p_slip:path});toast('ส่งแล้ว รอตรวจสอบ ✅');closeSheet()})});
 
 /* ===== แผงควบคุมแอดมิน ===== */
 let admTab='items',edit=null;
 $('#bA').onclick=()=>{admTab='items';edit=null;admCache={};drawAdmin()};
-async function upImg(file){const path=Date.now()+'_'+Math.random().toString(36).slice(2,8)+'.'+((file.name.split('.').pop()||'png').replace(/\W/g,''));
-  const up=await sb.storage.from('cg-items').upload(path,file,{contentType:file.type});if(up.error)throw new Error('อัปโหลดรูปไม่สำเร็จ: '+up.error.message);
+const IMGX=/\.(png|jpe?g|webp|gif|avif|bmp|svg)$/i,MIMES={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',gif:'image/gif',avif:'image/avif',bmp:'image/bmp',svg:'image/svg+xml'};
+const isImgFile=f=>!!f&&(/^image\//.test(f.type)||IMGX.test(f.name||''));
+const imgMime=f=>/^image\//.test(f.type)?f.type:(MIMES[(f.name||'').split('.').pop().toLowerCase()]||'image/png');
+async function upImg(file){if(!isImgFile(file))throw new Error('ไฟล์นี้ไม่ใช่รูปภาพ (ใช้ .png .jpg .webp .gif)');const path=Date.now()+'_'+Math.random().toString(36).slice(2,8)+'.'+((file.name.split('.').pop()||'png').replace(/\W/g,''));
+  const up=await sb.storage.from('cg-items').upload(path,file,{contentType:imgMime(file)});if(up.error)throw new Error('อัปโหลดรูปไม่สำเร็จ: '+up.error.message);
   return sb.storage.from('cg-items').getPublicUrl(path).data.publicUrl}
 const imgNat=u=>new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i.naturalHeight/i.naturalWidth);i.onerror=()=>j(new Error('อ่านรูปไม่ได้'));i.src=u});
 const mkPart=(k,src,nat)=>{const p=M.parts.find(x=>x.k===k);return{src,x:p.x,y:p.y,w:p.w,h:+(p.w*CAN_AR*nat).toFixed(3),ox:p.ox,oy:p.oy}};
@@ -900,7 +936,7 @@ const mkPart=(k,src,nat)=>{const p=M.parts.find(x=>x.k===k);return{src,x:p.x,y:p
 /* รายการฝั่งแอดมิน (แบบเบา ไม่ดึง char_data) · ข้ามรายการที่ลบแบบซ่อนไว้แล้ว */
 async function adminItems(isChar){
   const run=cols=>{let q=sb.from('cg_items').select(cols);q=isChar?q.eq('slot','character').order('id'):q.neq('slot','character').order('slot').order('id');return q};
-  const cols=ICOLS+(isChar?',rarity:char_data->>rarity':'');
+  const cols=ICOLS+(isChar?',rarity:char_data->>rarity':',fxt:char_data->>type');
   let r=await run(cols+',deleted');if(r.error)r=await run(cols);
   return(r.data||[]).filter(x=>!x.deleted)}
 /* "ลบ" = ซ่อนออกจากร้าน (soft delete) เพื่อให้คนที่ซื้อ/รับไปแล้วยังเป็นเจ้าของถาวร */
@@ -921,7 +957,10 @@ async function drawAdmin(){
     <div class="lbl"><span>ใส่ได้กับตัวละคร</span></div>
     <select class="fld" id="f_gender">${Object.keys(GEN).map(k=>`<option value="${k}" ${k===(e.gender||'any')?'selected':''}>${k==='any'?'ทุกเพศ':'ชุด'+GEN[k]}</option>`).join('')}</select>
     <input class="fld" id="f_price" type="number" min="0" placeholder="ราคา (คริสตัล)" value="${e.price}">
-    <input class="fld" id="f_file" type="file" accept="image/*">
+    <input class="fld" id="f_file" type="file">
+    <p class="mut" style="margin:0">รูปไอเทม (ไฟล์ภาพจากเครื่อง) ${e.slot==='effect'?'· ถ้านำเข้าไฟล์เอฟเฟกต์ด้านล่าง ไม่ต้องเลือกรูปนี้ก็ได้':''}</p>
+    <div id="fx_box" class="${e.slot==='effect'?'':'hidden'}"><div class="lbl"><span>✨ ไฟล์เอฟเฟกต์เคลื่อนไหว (.json จากตัวสร้างเอฟเฟกต์)</span></div>
+      <input class="fld" id="f_fx" type="file"><p class="mut">กดเลือกไฟล์ที่ส่งออกจากตัวสร้างเอฟเฟกต์ ระบบจะอ่านชั้นรูป เฟรม และท่าขยับจากไฟล์ทั้งหมด ${e.fxt==='fx'?'· มีเอฟเฟกต์เคลื่อนไหวอยู่แล้ว ไม่เลือกไฟล์ใหม่ = ใช้ของเดิม':''}</p></div>
     <select class="fld" id="f_anchor">${[['head','ติดหัว'],['torso','ติดลำตัว'],['legs','ติดขา'],['char','ทั้งตัว']].map(a=>`<option value="${a[0]}" ${a[0]===e.anchor?'selected':''}>${a[1]}</option>`).join('')}</select>
     <div class="lbl"><span>ซ้าย-ขวา</span><span id="v_ox">${e.ox}</span></div><input type="range" id="f_ox" min="-100" max="200" step="0.5" value="${e.ox}">
     <div class="lbl"><span>บน-ล่าง</span><span id="v_oy">${e.oy}</span></div><input type="range" id="f_oy" min="-150" max="250" step="0.5" value="${e.oy}">
@@ -945,8 +984,8 @@ async function drawAdmin(){
     <div class="lbl"><span>รูปแบบตัวละคร</span></div>
     <select class="fld" id="c_type"><option value="file" ${e.id&&d.type==='single'?'':'selected'}>ไฟล์ตัวละคร (character.html) จากเครื่องมือต่อชิ้นส่วน</option><option value="single" ${e.id&&d.type==='single'?'selected':''}>ภาพเต็มตัว (ภาพเดียว)</option><option value="rig">แยก 7 ชิ้น (อัปโหลดทีละรูป)</option></select>
     <div id="c_filebox"><input class="fld" id="c_json" type="file" accept=".html,.htm,.json,.txt,.js,text/html,application/json,text/plain"><p class="mut">เลือกไฟล์ character.html ที่ดาวน์โหลดจากเครื่องมือต่อชิ้นส่วนของคุณ (ชิ้นส่วน ข้อต่อ และการขยับถูกอ่านจากไฟล์นี้ทั้งหมด) ${(d.type==='rig'||d.type==='engine')?'· มีตัวละครนี้อยู่แล้ว ไม่เลือกไฟล์ใหม่ = ใช้ของเดิม':''}</p></div>
-    <div id="c_single"><input class="fld" id="c_file" type="file" accept="image/*"><p class="mut">PNG พื้นหลังโปร่งใส ตัวละครยืนเต็มภาพ</p></div>
-    <div id="c_rig" class="hidden">${TEMPLATE_KEYS.map(k=>`<div class="lbl"><span>${PART_TH[k]}${d.parts&&d.parts[k]?' (มีแล้ว)':''}</span></div><input class="fld" type="file" accept="image/*" data-part="${k}">`).join('')}
+    <div id="c_single"><input class="fld" id="c_file" type="file"><p class="mut">PNG พื้นหลังโปร่งใส ตัวละครยืนเต็มภาพ</p></div>
+    <div id="c_rig" class="hidden">${TEMPLATE_KEYS.map(k=>`<div class="lbl"><span>${PART_TH[k]}${d.parts&&d.parts[k]?' (มีแล้ว)':''}</span></div><input class="fld" type="file" data-part="${k}">`).join('')}
     <p class="mut">ต้องวางตำแหน่งชิ้นส่วนให้ตรงกับตัวละครหลัก</p></div>
     <div class="bar"><button class="btn" data-save-char>บันทึก</button>${e.id?'<button class="btn gh" data-new-char>ยกเลิกแก้ไข</button>':''}</div></div>`+
     all.map(i=>`<div class="row"><img src="${esc(i.image_url)}" style="width:40px;height:40px;object-fit:contain;background:var(--panel);border-radius:8px"><div class="tx"><b>${esc(i.name)} ${GICON[i.gender]||''}</b><small>${i.rarity||(i.char_data&&i.char_data.rarity)||''} · ${i.price} 💎 ${i.active?'':'(ปิดขาย)'}</small></div>
@@ -971,12 +1010,37 @@ async function drawAdmin(){
 function itemForm(){return{name:$('#f_name').value.trim(),slot:$('#f_slot').value,gender:$('#f_gender').value,price:Math.max(0,parseInt($('#f_price').value)||0),anchor:$('#f_anchor').value,
   ox:+$('#f_ox').value,oy:+$('#f_oy').value,sc:+$('#f_sc').value,z:+$('#f_z').value||ZDEF[$('#f_slot').value]||10}}
 let previewUrl=null;
-function bindItemForm(){const ids=['f_slot','f_anchor','f_ox','f_oy','f_sc','f_z','f_file'];
+/* อัปโหลดรูปเฟรมของเอฟเฟกต์ขึ้น Storage (รูปเดียวกันอัปครั้งเดียว) แล้วใช้ลิงก์แทน data เพื่อให้ไฟล์เบา */
+async function fxToStorage(fx){
+  const cache={},up=async s=>{if(!/^data:/i.test(s))return s;if(cache[s])return cache[s];
+    const b=await (await fetch(s)).blob(),ext=(b.type.split('/')[1]||'png').replace(/\W/g,'');
+    const path='fx_'+Date.now()+'_'+Math.random().toString(36).slice(2,8)+'.'+ext;
+    const r=await sb.storage.from('cg-items').upload(path,b,{contentType:b.type||'image/png'});if(r.error)throw new Error('อัปโหลดเฟรมเอฟเฟกต์ไม่สำเร็จ: '+r.error.message);
+    return cache[s]=sb.storage.from('cg-items').getPublicUrl(path).data.publicUrl};
+  const out={...fx,layers:[]};
+  for(const l of fx.layers){const frames=[];for(const f of l.frames)frames.push({...f,src:await up(f.src)});out.layers.push({...l,frames})}
+  return out}
+/* รูปปกเล็กสำหรับการ์ดในร้าน: ใช้ภาพแรกของชั้นแรก */
+const fxCover=async fx=>fx.layers[0].frames[0].src;
+let fxPrev=null,fxFile=null;   /* เอฟเฟกต์ที่เลือกไว้ในฟอร์มแอดมิน (อ่านแล้ว) */
+async function readFxFile(f){
+  let o;try{o=JSON.parse((await f.text()).replace(/^\uFEFF/,''))}catch(e){throw new Error('อ่านไฟล์ไม่ได้ ต้องเป็นไฟล์ .json ที่ส่งออกจากตัวสร้างเอฟเฟกต์')}
+  return fxClean(o.effect||o)}
+function bindItemForm(){fxPrev=null;fxFile=null;const ids=['f_slot','f_anchor','f_ox','f_oy','f_sc','f_z','f_file'];
   const upd=()=>{const f=itemForm();['ox','oy','sc'].forEach(k=>$('#v_'+k).textContent=f[k]);
-    const file=$('#f_file').files[0];if(file){if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=URL.createObjectURL(file)}
-    const src=previewUrl&&file?previewUrl:(edit&&edit.image_url);if(!src){tmp=null;return outfit()}
+    let file=$('#f_file').files[0];if(file&&!isImgFile(file)){toast('ไฟล์นี้ไม่ใช่รูปภาพ',1);$('#f_file').value='';file=null}
+    if(file){if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=URL.createObjectURL(file)}
+    $('#fx_box').classList.toggle('hidden',f.slot!=='effect');
+    const src=previewUrl&&file?previewUrl:(edit&&edit.image_url);
+    if(f.slot==='effect'&&fxPrev){tmp={id:-1,image_url:src||fxPrev.layers[0].frames[0].src,...f,gender:'any',fxd:{type:'fx',fx:fxPrev,rev:fxFile}};return outfit()}
+    if(f.slot==='effect'&&edit&&edit.fxt==='fx'&&!file&&CD[edit.id]){tmp={id:-1,image_url:src,...f,gender:'any',fxd:CD[edit.id]};return outfit()}
+    if(!src){tmp=null;return outfit()}
     tmp={id:-1,image_url:src,...f,gender:'any'};outfit()};
   ids.forEach(i=>$('#'+i).addEventListener('input',upd));
+  $('#f_fx').addEventListener('input',async()=>{const f=$('#f_fx').files[0];fxPrev=null;fxFile=null;
+    if(f){try{fxPrev=await readFxFile(f);fxFile='t'+Date.now();toast('อ่านไฟล์เอฟเฟกต์แล้ว: '+fxPrev.layers.length+' ชั้น')}catch(e){toast(e.message,1);$('#f_fx').value=''}}
+    upd()});
+  if(edit&&edit.slot==='effect'&&edit.fxt==='fx'&&!CD[edit.id])ensureChars([edit.id]).then(()=>upd());
   $('#f_slot').addEventListener('change',()=>{$('#f_z').value=ZDEF[$('#f_slot').value]||10;$('#f_anchor').value={hat:'head',face:'head',top:'torso',bottom:'legs',shoes:'legs'}[$('#f_slot').value]||'char';upd()});
   if(edit)upd()}
 
@@ -1088,8 +1152,12 @@ sheetEl.addEventListener('click',e=>{const t=e.target.closest('[data-adm],[data-
   else if(d.delItem)guard(async()=>{if(!confirm('ลบไอเทมนี้ออกจากร้าน? ผู้ที่ซื้อ/รับไปแล้วจะยังเป็นเจ้าของถาวร'))return;await softDelete(+d.delItem);await load();drawAdmin()})
   else if(d.saveItem!==undefined)guard(async()=>{const f=itemForm();if(!f.name)throw new Error('ใส่ชื่อไอเทม');let url=edit&&edit.image_url;const file=$('#f_file').files[0];
     if(file)url=await upImg(file);
-    if(!url)throw new Error('เลือกรูปไอเทมก่อน');const row={...f,image_url:url};const r=edit&&edit.id?await sb.from('cg_items').update(row).eq('id',edit.id):await sb.from('cg_items').insert(row);if(r.error)throw new Error(r.error.message);
-    edit=null;tmp=null;await load();toast('บันทึกแล้ว');drawAdmin()})
+    let fxData=null;
+    if(f.slot==='effect'){
+      if(fxPrev){toast('กำลังอัปโหลดเอฟเฟกต์…');const fx=await fxToStorage(fxPrev);fxData={type:'fx',fx,rev:Date.now()};if(!url)url=await fxCover(fx);f.anchor='char'}
+    }
+    if(!url)throw new Error(f.slot==='effect'?'เลือกไฟล์เอฟเฟกต์หรือรูปไอเทมก่อน':'เลือกรูปไอเทมก่อน');const row={...f,image_url:url};if(fxData)row.char_data=fxData;const r=edit&&edit.id?await sb.from('cg_items').update(row).eq('id',edit.id):await sb.from('cg_items').insert(row);if(r.error)throw new Error(r.error.message);
+    if(fxData&&edit&&edit.id)delete CD[edit.id];edit=null;tmp=null;fxPrev=null;await load();toast('บันทึกแล้ว');drawAdmin()})
   else if(d.savePk!==undefined)guard(async()=>{const rows=[...document.querySelectorAll('[data-pkrow]')];for(const r of rows){const g=k=>r.querySelector(`[data-k="${k}"]`);
     const u=await sb.from('cg_packages').update({crystals:parseInt(g('crystals').value),price:parseInt(g('price').value),label:g('label').value.trim(),active:g('active').checked}).eq('id',+r.dataset.pkrow);if(u.error)throw new Error(u.error.message)}
     await load();toast('บันทึกแพ็กเกจแล้ว')})
