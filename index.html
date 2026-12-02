@@ -381,18 +381,37 @@ async function guard(fn){if(busy)return;busy=true;try{return await fn()}catch(e)
 /* ===== ตัวละครหุ่นประกอบ (รองรับหลายตัวละคร: แยก 7 ชิ้น หรือภาพเดียว) ===== */
 function makeChar(box){
   const rg=document.createElement('div');rg.className='rg';box.appendChild(rg);
-  let E={},hd=null,AN={},worn=[],list=[],cur=null,key='';
-  const c={x:0,y:0,vx:0,vy:0,lx:0,ly:0,tx:0,ty:0,pl:0,ha:0,hv:0,ex:0,mv:0,drag:false};
+  let E={},hd=null,AN={},worn=[],list=[],cur=null,key='',EG=null;
+  const c={x:0,y:0,vx:0,vy:0,lx:0,ly:0,tx:0,ty:0,pl:0,ha:0,hv:0,ex:0,mv:0,drag:false,tp:null};
+  const AR={L:{a:0,v:0,s:1,sv:0},R:{a:0,v:0,s:1,sv:0}};
   const mk=(par,p,z)=>{const i=new Image();i.src=p.src;i.draggable=false;
     i.style.cssText=`left:${p.x}%;top:${p.y}%;width:${p.w}%;height:${p.h}%;transform-origin:${p.ox}% ${p.oy}%;z-index:${z}`;par.appendChild(i);return i};
   function dress(){worn.forEach(i=>i.remove());worn=[];
     list.forEach(it=>{const a=AN[it.anchor]||AN.char,i=new Image();i.src=it.image_url;i.draggable=false;
-      i.style.cssText=`left:${a.x+a.w*it.ox/100}%;top:${a.y+a.h*it.oy/100}%;width:${a.w*it.sc/100}%;z-index:${it.z}`;
+      i.style.cssText=`left:${a.x+a.w*it.ox/100}%;top:${a.y+a.h*it.oy/100}%;width:${a.w*it.sc/100}%;z-index:${it.z+(EG?EG.n:0)}`;
       (it.anchor==='head'&&hd?hd:rg).appendChild(i);worn.push(i)})}
   function build(d){
-    rg.innerHTML='';E={};hd=null;worn=[];cur=d;
+    rg.innerHTML='';E={};hd=null;worn=[];cur=d;EG=null;
     box.style.setProperty('--ar',d.ar||CAN_AR);
-    if(d.type==='single'){
+    if(d.type==='engine'){
+      const P=d.cfg.parts;let mw=1,mh=1;P.forEach(p=>{mw=Math.max(mw,p.w);mh=Math.max(mh,p.h)});
+      const fi=P.map(p=>p.follow?P.findIndex(q=>q.id===p.follow):-1);
+      EG={n:P.length,mw,mh,fi,wr:[],im:[],S:P.map(()=>({a:0,v:0})),R:P.map(()=>({a:0,v:0,s:1,sv:0})),T:[],len:P.map(()=>null)};
+      P.forEach((p,i)=>{
+        const w=document.createElement('div'),im=new Image(),sc=p.s||1;
+        w.style.cssText=`position:absolute;inset:0;pointer-events:none;z-index:${i};transform-origin:0 0`;
+        if(fi[i]>=0){const q=P[fi[i]],qs=q.s||1;w.style.transformOrigin=`${(q.ox+q.w*qs*q.px/100)/mw*100}% ${(q.oy+q.h*qs*q.py/100)/mh*100}%`}
+        im.draggable=false;im.src=p.src;
+        im.style.cssText=`position:absolute;max-width:none;left:${p.ox/mw*100}%;top:${p.oy/mh*100}%;width:${p.w*sc/mw*100}%;height:${p.h*sc/mh*100}%;transform-origin:${p.px}% ${p.py}%`;
+        im.onload=()=>{try{ /* หาขอบเขตของชิ้นส่วนเพื่อรู้ความยาวแขน */
+          const cw=Math.min(160,im.naturalWidth),f=cw/im.naturalWidth,chh=Math.max(1,Math.round(im.naturalHeight*f)),cv=document.createElement('canvas');cv.width=cw;cv.height=chh;
+          const cx=cv.getContext('2d');cx.drawImage(im,0,0,cw,chh);const D=cx.getImageData(0,0,cw,chh).data;let x0=cw,y0=chh,x1=-1,y1=-1;
+          for(let y=0;y<chh;y++)for(let x=0;x<cw;x++)if(D[(y*cw+x)*4+3]>20){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+          if(x1>=0){const sx=p.w/cw,sy=p.h/chh,pxx=p.px/100*p.w,pyy=p.py/100*p.h;
+            EG.len[i]=Math.max(...[[x0,y0],[x1,y0],[x0,y1],[x1,y1]].map(c=>Math.hypot(c[0]*sx-pxx,c[1]*sy-pyy)))*sc}}catch(e){}};
+        w.appendChild(im);rg.appendChild(w);EG.wr.push(w);EG.im.push(im)});
+      AN={head:{x:20,y:0,w:60,h:30},torso:{x:15,y:28,w:70,h:38},legs:{x:15,y:60,w:70,h:40},char:{x:0,y:0,w:100,h:100}};
+    }else if(d.type==='single'){
       E.body=mk(rg,{src:d.src,x:0,y:0,w:100,h:100,ox:50,oy:100},1);
       AN={head:{x:20,y:0,w:60,h:30},torso:{x:15,y:28,w:70,h:38},legs:{x:15,y:60,w:70,h:40},char:{x:0,y:0,w:100,h:100}};
     }else{
@@ -419,22 +438,67 @@ function makeChar(box){
     if(E.eyes)E.eyes.style.transform=`translate(${c.lx*6}%,${c.ly*7}%) scaleY(${(t%3.7)>3.58?.1:1})`;
     if(E.hair)E.hair.style.transform=`translate(${c.lx*2.5}%,${c.ly*1.5}%) rotate(${c.ha+Math.sin(t*1.6)*1.2}deg)`;
     if(E.hoodie)E.hoodie.style.transform=`rotate(${c.ha*.12}deg)`;
+    arms(t,k,clamp(c.vx*.12,-12,12)+c.mv*4);
+    if(EG)eng(t,k,clamp(c.vx*.12,-12,12)+c.mv*4)
   }
+  /* เอนจินหุ่นจากโปรแกรมต่อชิ้นส่วน: breathe/bob/swing/blink + follow (ข้อต่อ) + แขนยืดไปจับจุดที่แตะ */
+  const ARM=/แขน|arm|hand|มือ/i;
+  function eng(t,k,rot){
+    const P=cur.cfg.parts,G=EG,br=box.getBoundingClientRect(),W=br.width,H=br.height;if(!W||!H)return;
+    const fit=W/G.mw,vx=c.vx*W/100,vy=c.vy*H/100;
+    if(c.kick){G.S.forEach(s=>s.v+=(Math.random()-.5)*160);c.kick=0}
+    let pick=-1;
+    if(c.tp){let bd=1e9;P.forEach((p,i)=>{if(G.fi[i]>=0||!ARM.test(p.name||''))return;const sc=p.s||1,x=br.left+(p.ox+p.w*sc*p.px/100)*fit,d=Math.abs(c.tp.x-x);if(d<bd){bd=d;pick=i}})}
+    [0,1].forEach(pass=>P.forEach((p,i)=>{
+      const isF=G.fi[i]>=0;if((pass===0)===isF)return;
+      const s=G.S[i],a=(p.amp==null?50:p.amp)/50,sc=p.s||1;let r=0,ty=0,sY=1;
+      if(p.motion==='breathe')sY=1+.02*a*Math.sin(t*2.2);
+      else if(p.motion==='bob')ty=Math.sin(t*2+i)*4*a;
+      else if(p.motion==='swing'){s.v+=(-vx*.5*a-vy*.15*a-70*s.a-7*s.v)*k;s.a+=s.v*k;r=s.a+Math.sin(t*1.5+i)*2*a}
+      else if(p.motion==='blink')sY=((t+i*.37)%3.6)>3.48?.1:1;
+      if(!isF&&ARM.test(p.name||'')){
+        const R=G.R[i];let ta=0,ts=1;
+        if(pick===i){
+          const px=br.left+(p.ox+p.w*sc*p.px/100)*fit,py=br.top+(p.oy+p.h*sc*p.py/100)*fit,dx=c.tp.x-px,dy=c.tp.y-py,dist=Math.hypot(dx,dy);
+          ta=Math.atan2(-dx,dy)*180/Math.PI-rot-r;if(ta>180)ta-=360;if(ta<-180)ta+=360;
+          ts=G.len[i]?clamp(dist/(G.len[i]*fit),.8,2.2):1}
+        R.v+=(-220*(R.a-ta)-18*R.v)*k;R.a+=R.v*k;R.sv+=(-260*(R.s-ts)-20*R.sv)*k;R.s+=R.sv*k;
+        r+=R.a;sY*=clamp(R.s,.7,2.4)}
+      const ts=`translateY(${ty}px) rotate(${r}deg) scale(1,${sY})`;
+      G.im[i].style.transform=ts;G.T[i]=ts;G.wr[i].style.transform=isF?G.T[G.fi[i]]:''}))
+  }
+  /* แขนยืดไปจับจุดที่นิ้วแตะ: หมุนรอบหัวไหล่ + ยืดความยาว มีสปริงเด้งกลับ */
+  function arms(t,k,rot){
+    const pc=cur&&cur.parts;if(!pc||!E.handL||!E.handR)return;
+    const br=box.getBoundingClientRect(),W=br.width,H=br.height;if(!W||!H)return;
+    const info=n=>{const p=pc[n];return{x:br.left+(p.x+p.w*p.ox/100)/100*W,y:br.top+(p.y+p.h*p.oy/100)/100*H,len:p.h*(100-p.oy)/100/100*H,rest:n==='handL'?1:-1}};
+    const iL=info('handL'),iR=info('handR');let pick=null;
+    if(c.tp){pick=Math.abs(c.tp.x-iL.x)<=Math.abs(c.tp.x-iR.x)?'L':'R'}
+    [['L','handL',iL],['R','handR',iR]].forEach(a=>{
+      const st=AR[a[0]],inf=a[2];let ta,ts;
+      if(pick===a[0]){
+        const dx=c.tp.x-inf.x,dy=c.tp.y-inf.y,dist=Math.hypot(dx,dy);
+        ta=Math.atan2(-dx,dy)*180/Math.PI-rot;ts=clamp(dist/Math.max(1,inf.len),.8,2.2);
+        if(ta>180)ta-=360;if(ta<-180)ta+=360;
+      }else{ta=Math.sin(t*1.7+(a[0]==='L'?0:2))*2.2+clamp(-c.vx*.25,-14,14)+c.ha*.35;ts=1}
+      st.v+=(-220*(st.a-ta)-18*st.v)*k;st.a+=st.v*k;
+      st.sv+=(-260*(st.s-ts)-20*st.sv)*k;st.s+=st.sv*k;
+      E[a[1]].style.transform=`rotate(${st.a}deg) scaleY(${clamp(st.s,.7,2.4)})`})}
   function look(px,py){const r=(E.head||E.body||rg).getBoundingClientRect();c.tx=clamp((px-r.left-r.width/2)/180,-1,1);c.ty=clamp((py-r.top-r.height/2)/220,-1,1)}
-  return{c,frame,look,setOutfit,setChar,ar:()=>(cur&&cur.ar)||CAN_AR}
+  return{c,frame,look,setOutfit,setChar,ar:()=>(cur&&cur.ar)||CAN_AR,lines:()=>cur&&cur.type==='engine'&&cur.cfg.lines&&cur.cfg.lines.length?cur.cfg.lines:null}
 }
 const main=makeChar($('#main')),pet=makeChar($('#pet')),petEl=$('#pet'),mb=$('#main'),say=$('#say');
 main.setChar(DEFAULT_DEF);pet.setChar(DEFAULT_DEF);
 const lines=['สวัสดี!','เล่นด้วยกันไหม','จั๊กจี้!','พร้อมแล้ว'];let sayT;
 const petW=()=>PET_BASE*S.scale/100,petH=()=>petW()/pet.ar();
-function tap(ch,withSay){ch.c.vy=-140;ch.c.hv+=(Math.random()-.5)*90;if(withSay){say.textContent=lines[Math.random()*lines.length|0];say.classList.add('on');clearTimeout(sayT);sayT=setTimeout(()=>say.classList.remove('on'),1500)}}
+function tap(ch,withSay){ch.c.vy=-140;ch.c.hv+=(Math.random()-.5)*90;ch.c.kick=1;if(withSay){const L=(ch.lines&&ch.lines())||lines;say.textContent=L[Math.random()*L.length|0];say.classList.add('on');clearTimeout(sayT);sayT=setTimeout(()=>say.classList.remove('on'),1500)}}
 function bindDrag(el,ch,moveFn,canDrag){
   let on=false,px=0,py=0,pt=0,mv=0;
-  el.addEventListener('pointerdown',e=>{on=true;mv=0;px=e.clientX;py=e.clientY;pt=performance.now();e.stopPropagation();el.setPointerCapture(e.pointerId);ch.c.drag=canDrag()});
-  el.addEventListener('pointermove',e=>{if(!on)return;const n=performance.now(),d=Math.max(.008,(n-pt)/1000),dx=e.clientX-px,dy=e.clientY-py;
+  el.addEventListener('pointerdown',e=>{ch.c.tp={x:e.clientX,y:e.clientY};on=true;mv=0;px=e.clientX;py=e.clientY;pt=performance.now();e.stopPropagation();el.setPointerCapture(e.pointerId);ch.c.drag=canDrag()});
+  el.addEventListener('pointermove',e=>{if(!on)return;ch.c.tp={x:e.clientX,y:e.clientY};const n=performance.now(),d=Math.max(.008,(n-pt)/1000),dx=e.clientX-px,dy=e.clientY-py;
     if(canDrag())moveFn(dx,dy,d);mv+=Math.abs(dx)+Math.abs(dy);px=e.clientX;py=e.clientY;pt=n});
-  const up=()=>{if(!on)return;on=false;ch.c.drag=false;ch.c.ex=0;if(mv<8)tap(ch,ch===main)};
-  el.addEventListener('pointerup',up);el.addEventListener('pointercancel',()=>{on=false;ch.c.drag=false})}
+  const up=()=>{ch.c.tp=null;if(!on)return;on=false;ch.c.drag=false;ch.c.ex=0;if(mv<8)tap(ch,ch===main)};
+  el.addEventListener('pointerup',up);el.addEventListener('pointercancel',()=>{on=false;ch.c.drag=false;ch.c.tp=null})}
 bindDrag(mb,main,(dx,dy,d)=>{const w=mb.clientWidth,h=mb.clientHeight;main.c.x+=dx/w*100;main.c.y+=dy/h*100;main.c.vx=main.c.vx*.5+dx/d/w*100*.5;main.c.vy=main.c.vy*.5+dy/d/h*100*.5},()=>!S.locked);
 const pos={x:20,y:300,tx:20,ty:300,wait:0};
 bindDrag(petEl,pet,(dx,dy,d)=>{pos.x=clamp(pos.x+dx,0,Math.max(0,app.clientWidth-petW()));pos.y=clamp(pos.y+dy,80,Math.max(80,app.clientHeight-petH()));pos.tx=pos.x;pos.ty=pos.y;pet.c.ex=pet.c.ex*.5+dx/d/petW()*100*.5},()=>true);
@@ -469,7 +533,9 @@ function applyPref(){
   app.style.removeProperty('--cs');
   const mx=Math.max(0,app.clientWidth-petW()),my=Math.max(80,app.clientHeight-petH());
   pos.x=clamp(pos.x,0,mx);pos.tx=clamp(pos.tx,0,mx);pos.y=clamp(pos.y,80,my);pos.ty=clamp(pos.ty,80,my)}
-function savePref(){clearTimeout(prefT);prefT=setTimeout(()=>sb&&sb.rpc('cg_set_pref',{p_scale:S.scale,p_locked:S.locked}),500)}
+let prefBusy=false;
+function savePref(){clearTimeout(prefT);prefT=setTimeout(async()=>{prefT=0;prefBusy=true;
+  try{const r=await sb.rpc('cg_set_pref',{p_scale:S.scale,p_locked:S.locked});if(r.error)toast('บันทึกขนาดไม่สำเร็จ: '+r.error.message,1)}catch(e){toast('บันทึกขนาดไม่สำเร็จ',1)}finally{prefBusy=false}},500)}
 function endPrev(){prev=false;if(!out)petEl.classList.remove('show')}
 sz.oninput=e=>{S.scale=+e.target.value;applyPref();savePref();syncNative();
   if(!out){prev=true;placePet();petEl.classList.add('show');clearTimeout(prevT);prevT=setTimeout(endPrev,1500)}};
@@ -477,10 +543,12 @@ $('#lockB').onclick=()=>{S.locked=!S.locked;applyPref();savePref()};
 
 /* ===== ตัวละคร / สวมใส่ / เพศ ===== */
 const fits=(it,ch)=>!it.gender||it.gender==='any'||it.gender===ch.gender;
+const engAr=cf=>{let w=1,h=1;cf.parts.forEach(p=>{w=Math.max(w,p.w);h=Math.max(h,p.h)});return w/h};
 function charDef(id){
   if(tmpChar)return tmpChar;id=+id||0;if(!id)return DEFAULT_DEF;
   const it=items.find(i=>i.id===id&&i.slot==='character');if(!it||!it.char_data)return DEFAULT_DEF;
-  const d=it.char_data,base={id,key:id+'|'+JSON.stringify(d).length,name:it.name,rarity:d.rarity||'Common',gender:it.gender==='male'?'male':'female',ar:d.ar||CAN_AR};
+  const d=it.char_data,base={id,key:id+'|'+(d.rev||JSON.stringify(d).length),name:it.name,rarity:d.rarity||'Common',gender:it.gender==='male'?'male':'female',ar:d.ar||CAN_AR};
+  if(d.type==='engine'&&d.cfg&&Array.isArray(d.cfg.parts)&&d.cfg.parts.length)return{...base,type:'engine',cfg:d.cfg,ar:d.ar||engAr(d.cfg)};
   if(d.type==='single'&&d.src)return{...base,type:'single',src:d.src};
   if(d.type==='rig'&&d.parts&&TEMPLATE_KEYS.every(k=>d.parts[k]))return{...base,type:'rig',neck:d.neck||M.neck,parts:d.parts};
   return DEFAULT_DEF}
@@ -517,7 +585,9 @@ async function load(){
     sb.from('cg_quests').select('*').eq('active',true).order('sort'),sb.from('cg_packages').select('*').eq('active',true).order('sort'),
     sb.from('rental_settings').select('key,value').in('key',['promptpay_id','qr_image_url'])]);
   if(st.error)throw new Error(st.error.message);
-  S=st.data;if(!S.equipped||Array.isArray(S.equipped))S.equipped={};if(forceDef())delete S.equipped.character;
+  const keep=!!prefT||prefBusy,ks=S.scale,kl=S.locked;
+  S=st.data;if(keep){S.scale=ks;S.locked=kl}
+  if(!S.equipped||Array.isArray(S.equipped))S.equipped={};if(forceDef())delete S.equipped.character;
   items=it.data||[];quests=qs.data||[];pkgs=pk.data||[];CFG={};(cf.data||[]).forEach(r=>CFG[r.key]=r.value);
   $('#cry').textContent=S.crystals.toLocaleString('en-US');applyPref();outfit();syncNative();
   $('#qdot').classList.toggle('hidden',!quests.some(q=>!S.claimed.includes(q.id)))}
@@ -642,7 +712,8 @@ async function drawAdmin(){
     <select class="fld" id="c_rarity">${RARITY.map(r=>`<option ${r===(d.rarity||'Common')?'selected':''}>${r}</option>`).join('')}</select>
     <input class="fld" id="c_price" type="number" min="0" placeholder="ราคา (คริสตัล) 0 = ฟรี" value="${e.price}">
     <div class="lbl"><span>รูปแบบตัวละคร</span></div>
-    <select class="fld" id="c_type"><option value="single" ${d.type!=='rig'?'selected':''}>ภาพเต็มตัว (ภาพเดียว)</option><option value="rig" ${d.type==='rig'?'selected':''}>แยก 7 ชิ้น (มือ/ตา/ผมขยับได้)</option></select>
+    <select class="fld" id="c_type"><option value="file" ${e.id&&d.type==='single'?'':'selected'}>ไฟล์ตัวละคร (character.html) จากเครื่องมือต่อชิ้นส่วน</option><option value="single" ${e.id&&d.type==='single'?'selected':''}>ภาพเต็มตัว (ภาพเดียว)</option><option value="rig">แยก 7 ชิ้น (อัปโหลดทีละรูป)</option></select>
+    <div id="c_filebox"><input class="fld" id="c_json" type="file" accept=".html,.htm,.json,.txt,.js,text/html,application/json,text/plain"><p class="mut">เลือกไฟล์ character.html ที่ดาวน์โหลดจากเครื่องมือต่อชิ้นส่วนของคุณ (ชิ้นส่วน ข้อต่อ และการขยับถูกอ่านจากไฟล์นี้ทั้งหมด) ${(d.type==='rig'||d.type==='engine')?'· มีตัวละครนี้อยู่แล้ว ไม่เลือกไฟล์ใหม่ = ใช้ของเดิม':''}</p></div>
     <div id="c_single"><input class="fld" id="c_file" type="file" accept="image/*"><p class="mut">PNG พื้นหลังโปร่งใส ตัวละครยืนเต็มภาพ</p></div>
     <div id="c_rig" class="hidden">${TEMPLATE_KEYS.map(k=>`<div class="lbl"><span>${PART_TH[k]}${d.parts&&d.parts[k]?' (มีแล้ว)':''}</span></div><input class="fld" type="file" accept="image/*" data-part="${k}">`).join('')}
     <p class="mut">ต้องวางตำแหน่งชิ้นส่วนให้ตรงกับตัวละครหลัก</p></div>
@@ -677,13 +748,60 @@ function bindItemForm(){const ids=['f_slot','f_anchor','f_ox','f_oy','f_sc','f_z
   $('#f_slot').addEventListener('change',()=>{$('#f_z').value=ZDEF[$('#f_slot').value]||10;$('#f_anchor').value={hat:'head',face:'head',top:'torso',bottom:'legs',shoes:'legs'}[$('#f_slot').value]||'char';upd()});
   if(edit)upd()}
 
+/* อ่านไฟล์ตัวละครแบบหุ่นประกอบ (JSON เดียวกับตัวละครหลัก: {parts:[{k,src,x,y,w,h,ox,oy}], neck:[x,y]}) */
+function grabJson(txt,from){ /* ดึงก้อน {...} ที่สมดุลวงเล็บ เริ่มจากตำแหน่ง from */
+  const a=txt.indexOf('{',from);if(a<0)return null;let d=0,str=0,esc=false;
+  for(let i=a;i<txt.length;i++){const ch=txt[i];
+    if(str){if(esc)esc=false;else if(ch==='\\')esc=true;else if(ch===str)str=0;continue}
+    if(ch==='"'||ch==="'"){str=ch;continue}
+    if(ch==='{')d++;else if(ch==='}'){d--;if(d===0)return txt.slice(a,i+1)}}
+  return null}
+function engineOf(o){
+  if(!o||!Array.isArray(o.parts)||!o.parts.length)return null;
+  if(!o.parts.every(p=>p&&p.src&&isFinite(+p.w)&&isFinite(+p.h)&&p.px!=null))return null;
+  const parts=o.parts.map((p,i)=>({id:p.id||('p'+i),name:String(p.name||('ชิ้น '+(i+1))),src:p.src,w:+p.w,h:+p.h,ox:+p.ox||0,oy:+p.oy||0,s:+p.s||1,px:+p.px,py:+p.py,
+    motion:p.motion||'none',amp:p.amp==null?50:+p.amp,follow:p.follow||''}));
+  return{engine:true,cfg:{parts,lines:Array.isArray(o.lines)?o.lines.filter(x=>typeof x==='string').slice(0,12):[]}}}
+function parseRigText(txt){
+  let o=null;txt=String(txt||'').replace(/^\uFEFF/,'').trim();
+  const ci=txt.search(/\bCFG\s*=\s*\{/);   /* ไฟล์ character.html ที่ส่งออกจากเครื่องมือต่อชิ้นส่วน */
+  if(ci>=0){const j=grabJson(txt,ci);if(j){try{o=JSON.parse(j)}catch(e){}}}
+  if(o){const g=engineOf(o);if(g)return g}
+  if(!o){try{o=JSON.parse(txt)}catch(e){const a=txt.indexOf('{'),b=txt.lastIndexOf('}');if(a>=0&&b>a){try{o=JSON.parse(txt.slice(a,b+1))}catch(e2){}}}}
+  if(!o||typeof o!=='object')throw new Error('อ่านไฟล์ไม่ได้ ต้องเป็นไฟล์ character.html หรือ JSON ของตัวละคร');
+  {const g=engineOf(o)||engineOf(o.cfg||o.CFG||o.data||o.character);if(g)return g}
+  if(!o.parts){const n=o.M||o.character||o.rig||o.data;if(n&&n.parts)o=n}
+  let arr=o.parts;if(!arr)throw new Error('ไฟล์นี้ไม่มี parts (ชิ้นส่วนตัวละคร)');
+  if(!Array.isArray(arr))arr=Object.entries(arr).map(([k,v])=>({k,...v}));
+  const parts={};
+  arr.forEach(p=>{const k=p.k||p.key||p.name||p.id;if(k)parts[k]={k,src:p.src||p.image||p.url,x:+p.x,y:+p.y,w:+p.w,h:+p.h,ox:p.ox==null?50:+p.ox,oy:p.oy==null?50:+p.oy}});
+  const miss=TEMPLATE_KEYS.filter(k=>!parts[k]||!parts[k].src||[parts[k].x,parts[k].y,parts[k].w,parts[k].h].some(v=>!isFinite(v)));
+  if(miss.length)throw new Error('ไฟล์ขาดชิ้นส่วน: '+miss.map(k=>PART_TH[k]+' ('+k+')').join(', '));
+  const nk=Array.isArray(o.neck)&&o.neck.length>=2&&isFinite(+o.neck[0])&&isFinite(+o.neck[1])?[+o.neck[0],+o.neck[1]]:M.neck;
+  const ar=+o.ar>0?+o.ar:(+o.width>0&&+o.height>0?+o.width/+o.height:CAN_AR);
+  return{parts:Object.fromEntries(TEMPLATE_KEYS.map(k=>[k,parts[k]])),neck:nk,ar:+ar.toFixed(4)}}
+const readRig=async f=>parseRigText(await f.text());
+async function coverOf(parts){ /* รวมทุกชิ้นเป็นภาพปกเล็ก ๆ สำหรับการ์ดในร้านค้า */
+  try{const ims=await Promise.all(parts.map(p=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=p.src})));
+    let mw=1,mh=1;parts.forEach(p=>{mw=Math.max(mw,p.w);mh=Math.max(mh,p.h)});
+    const W=200,f=W/mw,cv=document.createElement('canvas');cv.width=W;cv.height=Math.round(mh*f);const x=cv.getContext('2d');
+    ims.forEach((im,i)=>{const p=parts[i],sc=p.s||1;x.drawImage(im,(p.ox||0)*f,(p.oy||0)*f,p.w*sc*f,p.h*sc*f)});
+    return cv.toDataURL('image/webp',.8)}catch(e){return parts[0].src}}
+
 /* ฟอร์มตัวละคร: พรีวิวบนหน้าล็อบบี้ทันทีที่เลือกรูป */
 function bindCharForm(){
-  const showType=()=>{const r=$('#c_type').value==='rig';$('#c_rig').classList.toggle('hidden',!r);$('#c_single').classList.toggle('hidden',r)};
+  const showType=()=>{const t=$('#c_type').value;$('#c_rig').classList.toggle('hidden',t!=='rig');$('#c_single').classList.toggle('hidden',t!=='single');$('#c_filebox').classList.toggle('hidden',t!=='file')};
   async function prevChar(){
     try{
-      const rig=$('#c_type').value==='rig',old=(edit&&edit.char_data)||{},meta={id:-2,key:'tmp'+(++tmpN),name:$('#c_name').value.trim()||'ตัวละครใหม่',rarity:$('#c_rarity').value,gender:$('#c_gender').value};
-      if(!rig){
+      const tp=$('#c_type').value,rig=tp==='rig',old=(edit&&edit.char_data)||{},meta={id:-2,key:'tmp'+(++tmpN),name:$('#c_name').value.trim()||'ตัวละครใหม่',rarity:$('#c_rarity').value,gender:$('#c_gender').value};
+      if(tp==='file'){
+        const f=$('#c_json').files[0];let r=null;
+        if(f){try{r=await readRig(f)}catch(e){toast(e.message,1);tmpChar=null;return outfit()}}
+        else if(old.type==='engine'&&old.cfg)r={engine:true,cfg:old.cfg};
+        else if(old.type==='rig'&&old.parts)r={parts:old.parts,neck:old.neck||M.neck,ar:old.ar||CAN_AR};
+        if(!r){tmpChar=null;return outfit()}
+        tmpChar=r.engine?{...meta,type:'engine',cfg:r.cfg,ar:engAr(r.cfg)}:{...meta,type:'rig',ar:r.ar,neck:r.neck,parts:r.parts}
+      }else if(!rig){
         const f=$('#c_file').files[0],src=f?URL.createObjectURL(f):(old.type==='single'?old.src:null);
         if(!src){tmpChar=null;return outfit()}
         tmpChar={...meta,type:'single',ar:1/await imgNat(src),src}
@@ -696,23 +814,30 @@ function bindCharForm(){
       outfit()
     }catch(e){tmpChar=null;outfit()}}
   showType();
-  ['c_type','c_file','c_gender','c_rarity','c_name'].forEach(i=>$('#'+i).addEventListener('input',()=>{if(i==='c_type')showType();prevChar()}));
+  ['c_type','c_file','c_json','c_gender','c_rarity','c_name'].forEach(i=>$('#'+i).addEventListener('input',()=>{if(i==='c_type')showType();prevChar()}));
   document.querySelectorAll('[data-part]').forEach(i=>i.addEventListener('input',prevChar));
   if(edit)prevChar()}
 async function saveChar(){
   const name=$('#c_name').value.trim();if(!name)throw new Error('ใส่ชื่อตัวละคร');
-  const gender=$('#c_gender').value,rarity=$('#c_rarity').value,price=Math.max(0,parseInt($('#c_price').value)||0),rig=$('#c_type').value==='rig',old=(edit&&edit.char_data)||{};
+  const gender=$('#c_gender').value,rarity=$('#c_rarity').value,price=Math.max(0,parseInt($('#c_price').value)||0),tp=$('#c_type').value,rig=tp==='rig',old=(edit&&edit.char_data)||{};
   let data,cover;
-  if(!rig){
+  if(tp==='file'){
+    const f=$('#c_json').files[0];let r=null;
+    if(f)r=await readRig(f);else if(old.type==='engine'&&old.cfg)r={engine:true,cfg:old.cfg};else if(old.type==='rig'&&old.parts)r={parts:old.parts,neck:old.neck||M.neck,ar:old.ar||CAN_AR};
+    if(!r)throw new Error('เลือกไฟล์ตัวละครก่อน');
+    if(r.engine){data={type:'engine',rarity,ar:+engAr(r.cfg).toFixed(4),cfg:r.cfg};cover=(f||!old.cover)?await coverOf(r.cfg.parts):old.cover;data.cover=cover}
+    else{data={type:'rig',rarity,ar:r.ar,neck:r.neck,parts:r.parts};cover=r.parts.head.src}
+    data.rev=Date.now();
+  }else if(!rig){
     let src=old.type==='single'?old.src:null,ar=old.type==='single'?old.ar:null;const f=$('#c_file').files[0];
     if(f){src=await upImg(f);ar=1/await imgNat(src)}
     if(!src)throw new Error('เลือกรูปตัวละครก่อน');
-    data={type:'single',rarity,src,ar:+ar.toFixed(4)};cover=src;
+    data={type:'single',rarity,src,ar:+ar.toFixed(4),rev:Date.now()};cover=src;
   }else{
     const parts={};
     for(const k of TEMPLATE_KEYS){const f=document.querySelector(`[data-part="${k}"]`).files[0],o=old.type==='rig'&&old.parts&&old.parts[k];
       if(f){const u=await upImg(f);parts[k]=mkPart(k,u,await imgNat(u))}else if(o)parts[k]=o;else throw new Error('ยังไม่ได้เลือกรูป: '+PART_TH[k])}
-    data={type:'rig',rarity,ar:CAN_AR,neck:M.neck,parts};cover=parts.head.src;
+    data={type:'rig',rarity,ar:CAN_AR,neck:M.neck,parts,rev:Date.now()};cover=parts.head.src;
   }
   const row={slot:'character',name,price,gender,image_url:cover,anchor:'char',ox:0,oy:0,sc:100,z:0,char_data:data};
   const r=edit&&edit.id?await sb.from('cg_items').update(row).eq('id',edit.id):await sb.from('cg_items').insert(row);
