@@ -1212,6 +1212,14 @@ const DATA={
 };
 const GROUPS={2:()=>DATA.emotes,3:()=>DATA.weapons};
 window.WheelAPI={data:DATA,onCommand:null,onEmote:null,onWeapon:null,refresh:()=>renderInner()};
+/* ===== บันทึก/โหลดข้อมูลวงล้อ (ตาราง cg_wheel_state บน Supabase) ===== */
+let wsLoaded=false,wsSaveT=null;
+function wsApply(d){if(!d)return;const s=DATA.stats;['hp','status','armor','mana','kills','weapon'].forEach(k=>{if(d[k]!=null)s[k]=d[k]});if(isOpen)renderInner()}
+async function wsLoad(){if(wsLoaded||typeof sb==='undefined'||!sb)return;wsLoaded=true;
+  try{const r=await sb.rpc('cg_wheel_state');if(r&&!r.error)wsApply(r.data)}catch(e){}}
+function wsSave(){clearTimeout(wsSaveT);wsSaveT=setTimeout(()=>{
+  try{if(typeof sb==='undefined'||!sb)return;const s=DATA.stats;
+    sb.rpc('cg_wheel_save',{p_hp:s.hp,p_status:s.status,p_armor:s.armor,p_mana:s.mana,p_kills:s.kills,p_weapon:s.weapon})}catch(e){}},600)}
 const wh=document.getElementById('wheel'),el=id=>document.getElementById(id);
 let isOpen=false,tgt=null,hotK=null,grp=null,lockGrp=null,down=false,G={},V={},raf=0,lastT=0;
 const K=270,R_IN=92,R_OUT=200,GROW=20;
@@ -1250,7 +1258,7 @@ function layoutWheel(){
 function openWheel(t){
   tgt=t;isOpen=true;window.__wheelOpen=true;lockGrp=null;hotK=null;grp=null;
   buildWheel();layoutWheel();wh.classList.remove('on');void wh.offsetWidth;wh.classList.add('on');
-  lastT=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop)}
+  lastT=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);wsLoad()}
 function closeWheel(){isOpen=false;window.__wheelOpen=false;wh.classList.remove('on');hotK=null;grp=null;lockGrp=null;cancelAnimationFrame(raf)}
 function loop(n){
   if(!isOpen)return;raf=requestAnimationFrame(loop);
@@ -1299,9 +1307,19 @@ function doCmd(i){
   if(i===4){s.status=Math.min(100,s.status+15);speak('อร่อย! 🍙')}
   if(i===5){s.hp=Math.min(100,s.hp+10);speak('💤 zzz...')}
   if(i===6){speak('ไปเดินเล่นนะ');if(!out)setOut(true)}
-  if(i===7){tap(chr(),false);speak('🤗')}
+  if(i===7)doHug();
   if(i===8){shopTab='character';openShop('closet')}
-  if(window.WheelAPI.onCommand)window.WheelAPI.onCommand(i)}
+  if(window.WheelAPI.onCommand)window.WheelAPI.onCommand(i);wsSave()}
+/* ท่ากอด: มือทั้ง 2 ข้างยื่นออกมาหาจอ/หาเรา + กล้องซูมยื่นเข้ามาหาเราเล็กน้อย */
+let hugT=null;
+function doHug(){
+  if(isOpen)closeWheel();
+  const ch=chr(),c=ch.c,was={drag:c.drag,gx:c.gx,gy:c.gy};
+  c.drag=true;c.gx=50;c.gy=45;c.kick=1;
+  clearTimeout(hugT);hugT=setTimeout(()=>{c.drag=was.drag;c.gx=was.gx;c.gy=was.gy},950);
+  speak('🤗 กอดด้วยน้า~');
+  try{app.animate([{transform:'scale(1)'},{transform:'scale(1.12)',offset:.55},{transform:'scale(1)'}],{duration:1000,easing:'ease-in-out'})}catch(e){}
+  if(window.WheelAPI.onEmote)window.WheelAPI.onEmote('hug')}
 function doEmote(j){
   const em=DATA.emotes[j],box=tgt;closeWheel();speak(em.i+' '+em.n);
   const A=(kf,ms,it=1)=>box.animate(kf,{duration:ms,iterations:it,easing:'ease-in-out'});
@@ -1312,7 +1330,7 @@ function doEmote(j){
   if(window.WheelAPI.onEmote)window.WheelAPI.onEmote(j)}
 function pickWeapon(j){
   const w=DATA.weapons[j];DATA.stats.weapon=j;renderInner();closeWheel();speak('ถือ'+w.n+' '+w.i);
-  if(window.WheelAPI.onWeapon)window.WheelAPI.onWeapon(j)}
+  if(window.WheelAPI.onWeapon)window.WheelAPI.onWeapon(j);wsSave()}
 
 /* เปิดวงล้อ: แตะตัวละครหลัก */
 {let s=null;
@@ -1329,7 +1347,7 @@ function pickWeapon(j){
   else if(Math.sign(dx)===D.dir)D.ext=e.clientX;
   else if(Math.abs(dx)>PX){D.dir=-D.dir;D.ext=e.clientX;sw=true}
   if(sw){const t=performance.now();D.rev.push(t);D.rev=D.rev.filter(v=>t-v<MS);
-    if(D.rev.length>=3){D=null;openWheel(petEl)}}});
+    if(D.rev.length>=3){D=null;tgt=petEl;doHug()}}});
  const end=()=>{D=null};petEl.addEventListener('pointerup',end);petEl.addEventListener('pointercancel',end)}
 })();
 </script>
