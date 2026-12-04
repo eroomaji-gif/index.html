@@ -793,11 +793,11 @@ function makeChar(box){
 const main=makeChar($('#main')),pet=makeChar($('#pet')),petEl=$('#pet'),mb=$('#main'),say=$('#say');
 main.setChar(DEFAULT_DEF);pet.setChar(DEFAULT_DEF);
 /* ===== แคชตัวละครล่าสุด: เปิดแอป/ปล่อยลงหน้าจอแล้วเห็นตัวที่ใช้อยู่ทันที ไม่ต้องเห็นตัวเริ่มต้นก่อนแล้วค่อยเปลี่ยนร่าง ===== */
-document.head.insertAdjacentHTML('beforeend','<style>.cboot #main,.cboot #pet{visibility:hidden!important}</style>');
+document.head.insertAdjacentHTML('beforeend','<style>.cboot #main,.cboot #pet,.cboot #say{visibility:hidden!important}.cboot:not(.ovl) .stage::after{content:"";position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;border:5px solid rgba(255,255,255,.35);border-top-color:#fff;animation:cspin .9s linear infinite}@keyframes cspin{to{transform:rotate(360deg)}}</style>');
 document.documentElement.classList.add('cboot');
 let charShown=false,lcLoaded=false,lcSig='';
 const showChars=()=>{if(charShown)return;charShown=true;document.documentElement.classList.remove('cboot')};
-setTimeout(showChars,6000);
+setTimeout(showChars,30000);   /* กันค้าง: ปกติหมุนรอจนโหลดตัวละครที่สวมใส่เสร็จ แล้วค่อยโชว์ */
 const LC=(()=>{let db;const open=()=>db||(db=new Promise((ok,no)=>{try{const r=indexedDB.open('lobby_cache',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}}));
   return{get:async k=>{try{const d=await open();return await new Promise(ok=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)})}catch(e){return null}},
     set:async(k,v)=>{try{const d=await open();d.transaction('kv','readwrite').objectStore('kv').put(v,k)}catch(e){}}}})();
@@ -1643,7 +1643,7 @@ $('#lpRst').onclick=async()=>{if(!isAdmin)return;try{const r=await sb.from('app_
 /* เข้าเกม */
 async function enterGame(){
   if(entered)return;entered=true;LP.classList.add('hidden');app.classList.remove('hidden');profile();
-  try{$('#bA').classList.toggle('hidden',!isAdmin);await load();if(OVL)ovlStart();else if(nativeOn()&&window.Android.isOverlayOn&&window.Android.isOverlayOn())setOut(true,true)}catch(e){toast(e.message,1)}
+  try{$('#bA').classList.toggle('hidden',!isAdmin);await load();if(OVL)ovlStart();else if(nativeOn()&&window.Android.isOverlayOn&&window.Android.isOverlayOn())setOut(true,true)}catch(e){toast(e.message,1);showChars()}
   let tk=0;setInterval(()=>{if(document.hidden||sheetEl.classList.contains('on')||shopOn()||Q.n||prefT)return;(++tk%10===0?load():refreshState()).catch(()=>{})},30000)}
 $('#lpEnter').onclick=enterGame;
 
