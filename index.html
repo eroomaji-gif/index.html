@@ -107,7 +107,11 @@ button,.it,.sb,.cta,.btn,.nav button,.tabs button,.x{touch-action:manipulation;-
 .pophd b{font-size:16px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .px{flex:none;border:0;width:32px;height:32px;border-radius:50%;background:var(--red);color:#fff;font-size:14px}
 .popimg{aspect-ratio:1;background:var(--panel);border-radius:14px;display:grid;place-items:center;overflow:hidden}
-.popimg img{width:100%;height:100%;object-fit:contain}
+.popimg{position:relative}.popimg img{width:100%;height:100%;object-fit:contain}
+.popimg .popch{display:none;position:absolute;left:50%;bottom:4%;height:88%;transform:translateX(-50%);cursor:grab;touch-action:none}
+.popimg.live .popch{display:block}.popimg.live>img{display:none}
+.pophint{display:none;position:absolute;left:0;right:0;top:6px;text-align:center;font-size:11px;color:var(--mut);pointer-events:none}
+.popimg.live .pophint{display:block}
 .popft{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px}
 .popact{flex:1;display:flex;gap:8px}.popact .btn{flex:1}
 .popft .pr{position:static;font-size:15px;padding:5px 12px;border-radius:12px}
@@ -151,7 +155,7 @@ button,.it,.sb,.cta,.btn,.nav button,.tabs button,.x{touch-action:manipulation;-
   <div id="wheel"></div>
   <div class="veil" id="veil"></div><div class="sheet" id="sheet"></div>
   <div class="shopWin" id="shopWin"><div class="shopTabs" id="shopTabs"></div><div class="shopBox"><span class="shopLbl" id="shopLbl"></span><button class="shopX" data-shopx aria-label="ปิด">✕</button><div class="shopBody" id="shopBody"><div class="grid" id="shopGrid"></div></div></div></div>
-  <div class="pop" id="pop"><div class="popbox"><div class="pophd"><b id="popName"></b><button class="px" data-px aria-label="ปิด">✕</button></div><div class="popimg" id="popImg"><img alt=""></div><div class="popft" id="popFt"></div></div></div>
+  <div class="pop" id="pop"><div class="popbox"><div class="pophd"><b id="popName"></b><button class="px" data-px aria-label="ปิด">✕</button></div><div class="popimg" id="popImg"><img alt=""><div class="ch popch" id="popCh"></div><span class="pophint">👆 แตะ / ลากตัวละครเพื่อลองเล่นก่อนซื้อ</span></div><div class="popft" id="popFt"></div></div></div>
   <div class="toast" id="toast"></div>
 </main>
 <div id="gate" class="hidden" style="position:fixed;inset:0;background:#1d1e33;color:#fff;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center"><div><b style="font-size:18px">ต้องเข้าสู่ระบบก่อน</b><p id="gateMsg" style="margin:10px 0 16px;color:#b8b8cc;font-size:14px">กรุณาเข้าสู่ระบบที่เว็บหลัก แล้วกดเข้าหน้านี้จากเว็บหลักอีกครั้ง</p><button class="btn" onclick="location.href=MAIN_SITE_URL">ไปหน้าเข้าสู่ระบบ</button></div></div>
@@ -744,7 +748,7 @@ function walk(dt){if(!out||pet.c.drag||window.__wheelOpen)return;const dx=pos.tx
 let last=performance.now();
 (function loop(n){requestAnimationFrame(loop);const dt=(n-last)/1000;last=n;
   if(PTR.d){PTR.d=0;main.look(PTR.x,PTR.y);if(!pet.c.mv)pet.look(PTR.x,PTR.y)}
-  if(OVL){if(ovl.on){ovlWalk(dt);pet.frame(n/1000,dt)}return}main.frame(n/1000,dt);
+  if(OVL){if(ovl.on){ovlWalk(dt);pet.frame(n/1000,dt)}return}main.frame(n/1000,dt);if(popLive)popCh.frame(n/1000,dt);
   if((out&&!nativeOn())||prev){if(out)walk(dt);petEl.style.transform=`translate(${pos.x}px,${pos.y}px)`;pet.frame(n/1000,dt)}})(last);
 
 /* ===== ขนาดตัวเล็ก (หน้าจอหลัก) / ล็อกตัวละครในล็อบบี้ — บันทึกที่ Supabase ===== */
@@ -802,10 +806,15 @@ function eff(){const e={...S.equipped,...pv};if(tmp)e[tmp.slot]=tmp.id;return e}
 function withFx(it){   /* ไอเทมเอฟเฟกต์เคลื่อนไหว: แนบข้อมูลที่โหลดไว้ (ถ้ายังไม่โหลดจะแสดงเป็นรูปปกไปก่อน) */
   if(it.slot!=='effect')return it;const d=it.id===-1?it.fxd:CD[it.id];
   if(!d||d.type!=='fx'||!d.fx)return it;return{...it,fx:d.fx,fxk:'f'+(d.rev||it.fxk||'')}}
-function outfit(){
+function outfitData(){
   const e=eff(),ch=charDef(e.character),list=[];
   Object.keys(e).forEach(s=>{if(['frame','banner','character'].includes(s)||!SLOTS[s])return;const it=byId(+e[s]);if(it&&fits(it,ch))list.push(withFx(it))});
-  main.setChar(ch);pet.setChar(ch);main.setOutfit(list);pet.setOutfit(list);
+  return{ch,list}}
+var popLive=false;   /* ป๊อปอัปกำลังโชว์ตัวละครที่เล่นได้ */
+function syncPopChar(){if(!popLive)return;const o=outfitData();popCh.setChar(o.ch);popCh.setOutfit(o.list)}
+function outfit(){
+  const{ch,list}=outfitData();
+  main.setChar(ch);pet.setChar(ch);main.setOutfit(list);pet.setOutfit(list);syncPopChar();
   $('.title .name').textContent=ch.name;$('.title .rare').textContent=ch.rarity;profile()}
 
 /* ===== โปรไฟล์: ใช้ข้อมูลจากโทเค็นที่ส่งมาที่หน้านี้ ===== */
@@ -896,6 +905,8 @@ function shopCard(i,curCh){const bad=i.slot!=='character'&&!fits(i,curCh);
   return`<div class="sc ${i.id===sel?'on':''} ${bad?'dis':''}" data-it="${i.id}"><div class="scimg">${gbadge(i)}<img src="${esc(i.image_url)}" alt="" decoding="async">${priceTag(i)}</div><div class="scn"><span class="nm">${esc(i.name)}</span>${cartBtn(i)}</div></div>`}
 /* ป๊อปอัปรายละเอียดไอเทม: กดการ์ดแล้วเด้งทันที (ใช้รูปที่โหลดไว้แล้ว) และลองสวมบนตัวละครด้านหลังให้เห็นเลย */
 let popId=null;
+const popCh=makeChar($('#popCh'));
+bindDrag($('#popCh'),popCh,(dx,dy,d)=>{const r=$('#popCh').getBoundingClientRect(),w=r.width||1,h=r.height||1;popCh.c.x+=dx/w*100;popCh.c.y+=dy/h*100;popCh.c.vx=popCh.c.vx*.5+dx/d/w*100*.5;popCh.c.vy=popCh.c.vy*.5+dy/d/h*100*.5},()=>true);
 function popActions(s){const curCh=charDef(S.equipped.character),acq=s.price===0?`<button class="btn gold" data-claim="${s.id}">รับฟรี</button>`:`<button class="btn gold" data-buy="${s.id}">ซื้อ</button>`;
   if(s.slot==='character')return has(s)?(isEq(s)?'<button class="btn gh" disabled>กำลังใช้อยู่</button>':`<button class="btn" data-pick="${s.id}">ใช้ตัวละครนี้</button>`):acq;
   if(has(s))return isEq(s)?`<button class="btn gh" data-un="${s.slot}">ถอด</button>`:(fits(s,curCh)?`<button class="btn" data-eq="${s.id}">ใส่</button>`:`<button class="btn" disabled>ใส่ไม่ได้ (ชุด${GEN[s.gender]})</button>`);
@@ -903,10 +914,14 @@ function popActions(s){const curCh=charDef(S.equipped.character),acq=s.price===0
 function paintPop(){const pop=$('#pop');if(!pop)return;
   const s=popId===null?null:(popId===0?DEFCARD:items.find(i=>i.id===popId));
   if(!s){popId=null;pop.classList.remove('on');return}
-  $('#popName').textContent=s.name;const im=$('#popImg img');if(im.getAttribute('src')!==s.image_url)im.src=s.image_url;
+  $('#popName').textContent=s.name;
+  /* ตัวละคร/ชุด/อาวุธ ฯลฯ → โชว์ตัวละครจริงให้ลองแตะลากได้ · กรอบโปรไฟล์/แบนเนอร์ → โชว์รูป · ตัวละครที่ยังโหลดไม่เสร็จ → รูปปกไปก่อน */
+  popLive=!(s.slot==='frame'||s.slot==='banner'||(s.slot==='character'&&s.id&&!CD[s.id]));
+  $('#popImg').classList.toggle('live',popLive);syncPopChar();
+  const im=$('#popImg img');if(im.getAttribute('src')!==s.image_url)im.src=s.image_url;
   $('#popFt').innerHTML=`<div class="popact">${popActions(s)}</div>${priceTag(s)}`;pop.classList.add('on')}
 function openPop(id){popId=id;selectItem(id);paintPop()}
-function closePop(){popId=null;paintPop()}
+function closePop(){popId=null;paintPop();popLive=false}
 /* วาดร้านค้า: ครั้งแรกวาดทั้งแผ่น หลังจากนั้นอัปเดตเฉพาะส่วนที่เปลี่ยน (เร็ว ไม่กะพริบ ไม่โหลดรูปซ้ำ) */
 function paintShop(full){
   const curCh=charDef(S.equipped.character),list=shopList(),w=document.getElementById('shopWin');
