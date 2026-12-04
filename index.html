@@ -1827,5 +1827,20 @@ function pickWeapon(j){
 (()=>{const W=window.WheelAPI;if(!W)return;const prev=W.onEmote;
   W.onEmote=k=>{try{prev&&prev(k)}catch(e){}try{questEvent(k==='hug'?'hugs':'emotes')}catch(e){}}})();
 </script>
+  <script>
+/* บัตรเปลี่ยนชื่อ: อัปโหลดในแอดมิน + ขายในร้าน + แจกจากเควส */
+(()=>{
+SLOTS.namecard='บัตรเปลี่ยนชื่อ';ISLOTS.push('namecard');
+const isCard=id=>items.some(i=>i.id===+id&&i.slot==='namecard');
+const od=outfitData;outfitData=function(p){const o=od(p);o.list=o.list.filter(i=>i.slot!=='namecard');return o};
+const pp=paintPop;paintPop=function(){pp();if(popId!==null&&isCard(popId)){popLive=false;$('#popImg').classList.remove('live')}};
+const dg=doGet;doGet=async function(id,free){
+  if(!isCard(id))return dg(id,free);
+  if(free)return toast('บัตรใบนี้ได้จากกิจกรรมเท่านั้น',1);
+  return guard(async()=>{await rpc('cg_buy',{p_item:id});await loadMyName();await refreshState(true);paintShopIfOpen();toast('ได้บัตรแล้ว ตอนนี้มี '+(MYN?MYN.cards:'?')+' ใบ')})};
+$('#prof').onclick=async()=>{await loadMyName();openProfileEdit()};
+})();
+  </script>
+  
 </body>
 </html>
