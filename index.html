@@ -201,7 +201,7 @@ textarea.fld{min-height:96px;resize:vertical;font-family:ui-monospace,Menlo,Cons
 #lp .pg .ic{background:#f8fafc}
 #lp .note{font-size:10px;color:#94a3b8;text-align:center;margin-top:6px}
 #lp .note b{color:#475569}
-#lp .toast{margin-bottom:12px;padding:9px 10px;border-radius:12px;font-size:11px;font-weight:500;background:#eef2ff;color:#4338ca;border:1px solid #e0e7ff}
+#lp .toast{position:static;opacity:1;transform:none;max-width:none;margin-bottom:12px;padding:9px 10px;border-radius:12px;font-size:11px;font-weight:500;background:#eef2ff;color:#4338ca;border:1px solid #e0e7ff}
 #lp .toast.err{background:#fef2f2;color:#b91c1c;border-color:#fecaca}
 #lp .spin{width:54px;height:54px;margin:6px auto 12px;border-radius:50%;border:3px solid #e0e7ff;border-top-color:#4f46e5;animation:lpSp 1s linear infinite}
 @keyframes lpSp{to{transform:rotate(360deg)}}
@@ -1499,13 +1499,17 @@ $('#lpMute').onclick=()=>{const v=$('#lpVideo');v.muted=!v.muted;$('#lpMute').te
 
 /* เข้าสู่ระบบด้วย OAuth — เปิดแท็บ/หน้าต่างของ Google หรือ Facebook (ถ้าเบราว์เซอร์บล็อกป๊อปอัป จะเปลี่ยนหน้าแทน) */
 async function lpSignIn(provider){
-    lpMsg('Android='+typeof window.Android+' openExternal='+(window.Android?typeof window.Android.openExternal:'-'));
-  const name='Google',w=480,h=640;
-  lpPop=window.open('about:blank','lobby_oauth',`width=${w},height=${h},left=${Math.max(0,(screen.width-w)/2)},top=${Math.max(0,(screen.height-h)/2)}`);
-  const opts={redirectTo:location.origin+location.pathname,skipBrowserRedirect:true};
+  const name='Google',w=480,h=640,inApp=!!(window.Android&&typeof window.Android.openExternal==='function');
+  if(!inApp)lpPop=window.open('about:blank','lobby_oauth',`width=${w},height=${h},left=${Math.max(0,(screen.width-w)/2)},top=${Math.max(0,(screen.height-h)/2)}`);
+  const opts={redirectTo:inApp?'lobbygame://auth':location.origin+location.pathname,skipBrowserRedirect:true};
   if(provider==='google')opts.queryParams={prompt:'select_account'};
   const{data,error}=await sb.auth.signInWithOAuth({provider,options:opts});
   if(error||!data||!data.url){try{lpPop&&lpPop.close()}catch(e){}return lpMsg('เชื่อมต่อ '+name+' ไม่ได้: '+((error&&error.message)||'ยังไม่ได้เปิดใช้งานผู้ให้บริการนี้'),1)}
+  if(inApp){ /* ในแอป Android: เปิด Google ในเบราว์เซอร์ข้างนอก แล้วให้แอปรับลิงก์ lobbygame://auth กลับมา */
+    lpDone=false;window.Android.openExternal(data.url);
+    $('#lpBusyT').textContent='กำลังเปิดหน้า Google...';$('#lpBusyS').textContent='เลือกอีเมลในเบราว์เซอร์ แล้วระบบจะพากลับมาที่เกมเอง';lpv('lpBusy');
+    const back=()=>{if(document.visibilityState==='visible'){document.removeEventListener('visibilitychange',back);setTimeout(()=>{if(!lpDone&&!$('#lpBusy').classList.contains('hidden'))lpv('lpChoice')},2500)}};
+    document.addEventListener('visibilitychange',back);return}
   if(!lpPop){location.href=data.url;return}
   try{localStorage.setItem(POP_KEY,String(Date.now()))}catch(e){}
   lpPop.location.href=data.url;lpDone=false;
@@ -1553,6 +1557,7 @@ $('#lpEnter').onclick=enterGame;
 
 (async function boot(){
   app.classList.add('hidden');
+  try{const n=document.querySelector('#lp .note');if(n)n.append(' [DEBUG Android='+typeof window.Android+' openExternal='+(window.Android?typeof window.Android.openExternal:'-')+']')}catch(e){}
   sb=supabase.createClient(SUPABASE_URL,ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce',storageKey:'lobby-auth'}});
   sb.auth.onAuthStateChange((ev,s)=>{if(s)T=s.access_token;if(ev==='SIGNED_OUT'&&entered)location.reload()});
   const q=new URLSearchParams(location.search),err=q.get('error_description')||q.get('error');
