@@ -175,7 +175,7 @@ textarea.fld{min-height:96px;resize:vertical;font-family:ui-monospace,Menlo,Cons
   </header>
   <div class="title"><div class="name">ตัวละครหลัก</div><div class="rare">Legendary</div></div>
   <nav class="side">
-    <button class="sb" id="bQ"><span>📋</span>ภารกิจ<i class="dot hidden" id="qdot"></i></button>
+    <button class="sb" id="bF"><span>🤝</span>เพื่อน<i class="dot hidden" id="fdot"></i></button>
     <button class="sb" id="bS"><span>🛍️</span>ร้านค้า</button>
     <button class="sb" id="bC"><span>🎒</span>คลังของ</button>
     <button class="sb hidden" id="bA"><span>🛠️</span>ควบคุม</button>
@@ -1071,7 +1071,7 @@ async function applyState(d,force){
   await ensureExtra();
   const cid=+S.equipped.character||0,fid=+S.equipped.effect||0;await ensureChars([cid,fid],force);
   $('#cry').textContent=S.crystals.toLocaleString('en-US');applyPref();outfit();syncNative();lcLoaded=true;showChars();lcSave();
-  $('#qdot').classList.toggle('hidden',!quests.some(q=>!S.claimed.includes(q.id)));
+  fdotRefresh();
   autoClaim();loadSQ()}
 /* รีเฟรชเฉพาะสถานะผู้เล่น (1 คำขอเบา ๆ) แทนการโหลดทุกอย่างใหม่ */
 async function refreshState(force){
@@ -1196,13 +1196,59 @@ $('#bS').onclick=()=>openShop('shop');$('#bC').onclick=()=>openShop('closet');
 {const b=document.createElement('button');b.className='sb';b.id='bCh';b.innerHTML='<span>🧑</span>ตัวละคร';$('.side').insertBefore(b,$('#bS'));
  b.onclick=()=>{shopTab='character';openShop('closet')}}
 
-/* ===== เควส ===== */
-$('#bQ').onclick=drawQuests;
-function drawQuests(){openSheet(`<h2>📋 ภารกิจ<button class="x" data-x>✕</button></h2>${quests.map(q=>{const done=S.claimed.includes(q.id);
-  return`<div class="row"><div class="tx"><b>${esc(q.title)}</b><small>${esc(q.descr)} · +${q.reward} 💎${q.xp>0?' · +'+Number(q.xp).toLocaleString('en-US')+' XP':''}${q.kind==='daily'?' · ทุกวัน':''}</small>${q.kind==='code'&&!done?`<input class="fld" id="qc${q.id}" placeholder="ใส่รหัสกิจกรรม">`:''}</div>
-  <button class="btn gold" data-q="${q.id}" ${done?'disabled':''}>${done?'รับแล้ว':'รับ'}</button></div>`}).join('')||'<p class="mut">ยังไม่มีภารกิจ</p>'}`)}
-sheetEl.addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(!b)return;const id=+b.dataset.q,code=($('#qc'+id)||{}).value;
-  guard(async()=>{const r=await rpc('cg_claim_quest',{p_quest:id,p_code:code||null});await refreshState(true);const x=await xpSync();drawQuests();toast(['ได้รับ +'+r.reward+' คริสตัล'].concat(xpParts(x)).join(' · '))})});
+/* ===== ระบบเพื่อน (แทนที่ปุ่มภารกิจ) · ฝั่งเซิร์ฟเวอร์: cg_friends + cg_friend_* ===== */
+let FR={friends:[],incoming:[],outgoing:[]},frQ='',frT=0,frSeq=0,frArm=null,fdotAt=0;
+document.head.insertAdjacentHTML('beforeend',`<style>
+.frow .ava{width:44px;height:44px;flex:none;position:relative}
+.frow .tx{flex:1;min-width:0}.frow .tx b,.frow .tx small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.frow .btn{flex:none;padding:8px 12px;font-size:13px}.frow .btn+.btn{margin-left:-4px}
+.fsec{font-size:12px;font-weight:700;color:var(--mut);margin:12px 2px 6px}
+.fbig{text-align:center;font-size:56px;line-height:1.2;margin:18px 0 6px}.fbig .uim{width:84px;height:84px}
+.fempty{text-align:center;padding:0 12px 12px}
+.fme{display:flex;justify-content:space-between;align-items:center;background:#fff;border-radius:14px;padding:8px 12px;margin-bottom:8px;font-size:13px}
+.fme b{font-family:ui-monospace,monospace;letter-spacing:.5px;-webkit-user-select:text;user-select:text}
+</style>`);
+const fIc=e=>`<span class="uim" data-e="${e}">${e}</span>`;
+const myUid=()=>U?parseInt(String(U.id).replace(/-/g,'').slice(0,8),16)%90000000+10000000:'-';
+const fRow=(c,act)=>`<div class="row frow"><div class="ava">${avHTML({nm:c.name||'?',av:c.av||''})}</div><div class="tx"><b>${esc(c.name)}</b><small>UID: ${esc(String(c.uid))}</small></div>${act||''}</div>`;
+async function fdotRefresh(force){
+  if(!sb||(!force&&Date.now()-fdotAt<60000))return;fdotAt=Date.now();
+  try{const r=await sb.rpc('cg_friend_list');if(r.error||!r.data)return;FR=r.data;const d=$('#fdot');if(d)d.classList.toggle('hidden',!(FR.incoming||[]).length)}catch(e){}}
+$('#bF').onclick=()=>drawFriends(true);
+function paintFriends(){
+  const f=FR.friends||[],inc=FR.incoming||[],out=FR.outgoing||[];
+  const incH=inc.length?`<div class="fsec">คำขอเป็นเพื่อน (${inc.length})</div>`+inc.map(c=>fRow(c,`<button class="btn gold" data-facc="${c.id}">รับ</button><button class="btn gh" data-fdec="${c.id}">ปฏิเสธ</button>`)).join(''):'';
+  const frH=f.length?`<div class="fsec">เพื่อนของฉัน (${f.length}/100)</div>`+f.map(c=>fRow(c,`<button class="btn gh" data-frm="${esc(String(c.uid))}">ลบ</button>`)).join(''):'';
+  const outH=out.length?`<div class="fsec">ส่งคำขอแล้ว · รอตอบรับ</div>`+out.map(c=>fRow(c,`<button class="btn gh" data-frm="${esc(String(c.uid))}">ยกเลิก</button>`)).join(''):'';
+  const emp=(!f.length&&!inc.length&&!out.length)?`<div class="fempty"><div class="fbig">${fIc('🐾')}</div><b>ยังไม่มีเพื่อน</b><div class="mut">กด “เพิ่มเพื่อน” แล้วค้นหาด้วย UID หรือชื่อได้เลย</div></div>`:'';
+  openSheet(`<h2>🤝 เพื่อน<button class="x" data-x>✕</button></h2><div class="bar" style="margin:0 0 4px"><button class="btn gold" data-fadd>${fIc('👋')} เพิ่มเพื่อน</button></div>${incH}${frH}${outH}${emp}`)}
+async function drawFriends(reload){
+  if(reload){openSheet(`<h2>🤝 เพื่อน<button class="x" data-x>✕</button></h2><p class="mut">กำลังโหลด...</p>`);
+    try{FR=await rpc('cg_friend_list')}catch(e){toast(e.message||'โหลดรายชื่อเพื่อนไม่สำเร็จ',1);closeSheet();return}}
+  fdotAt=Date.now();const d=$('#fdot');if(d)d.classList.toggle('hidden',!(FR.incoming||[]).length);paintFriends()}
+function drawFriendAdd(){
+  frQ='';frSeq++;
+  openSheet(`<h2>👋 เพิ่มเพื่อน<button class="x" data-x>✕</button></h2>
+  <div class="fme"><span>UID ของคุณ</span><b>${myUid()}</b></div>
+  <input class="fld" id="frIn" placeholder="ค้นหาด้วย UID (8 หลัก) หรือชื่อเพื่อน" autocomplete="off" style="-webkit-user-select:text;user-select:text;caret-color:auto">
+  <div id="frRes"><p class="mut">พิมพ์ UID 8 หลัก หรือชื่อเพื่อนอย่างน้อย 2 ตัวอักษร</p></div>
+  <div class="bar"><button class="btn gh" data-fback>← กลับ</button></div>`)}
+const REL={self:'<button class="btn gh" disabled>คุณ</button>',friend:'<button class="btn gh" disabled>เป็นเพื่อนแล้ว</button>',sent:'<button class="btn gh" disabled>ส่งคำขอแล้ว</button>'};
+function paintFrRes(list,q){const box=$('#frRes');if(!box)return;
+  box.innerHTML=list.length?list.map(c=>fRow(c,REL[c.rel]||`<button class="btn gold" data-freq="${esc(String(c.uid))}">${c.rel==='received'?'รับเป็นเพื่อน':'เพิ่ม'}</button>`)).join(''):`<p class="mut">ไม่พบผู้เล่นที่ตรงกับ “${esc(q)}”</p>`}
+async function frSearch(q){const my=++frSeq;
+  if(q.length<2){const b=$('#frRes');if(b)b.innerHTML='<p class="mut">พิมพ์ UID 8 หลัก หรือชื่อเพื่อนอย่างน้อย 2 ตัวอักษร</p>';return}
+  try{const r=await rpc('cg_friend_search',{p_q:q});if(my!==frSeq)return;paintFrRes(r||[],q)}
+  catch(e){if(my!==frSeq)return;const b=$('#frRes');if(b)b.innerHTML=`<p class="mut">ค้นหาไม่สำเร็จ: ${esc(e.message||'')}</p>`}}
+sheetEl.addEventListener('input',e=>{if(e.target.id!=='frIn')return;frQ=e.target.value.trim();clearTimeout(frT);frT=setTimeout(()=>frSearch(frQ),350)});
+sheetEl.addEventListener('click',e=>{
+  const t=e.target.closest('[data-fadd],[data-fback],[data-freq],[data-facc],[data-fdec],[data-frm]');if(!t)return;const d=t.dataset;
+  if(d.fadd!==undefined)return drawFriendAdd();
+  if(d.fback!==undefined)return drawFriends(true);
+  if(d.freq)return guard(async()=>{const r=await rpc('cg_friend_request',{p_uid:+d.freq});toast(r&&r.status==='accepted'?'เป็นเพื่อนกันแล้ว 🎉':'ส่งคำขอเป็นเพื่อนแล้ว');await frSearch(frQ)});
+  if(d.facc||d.fdec)return guard(async()=>{await rpc('cg_friend_respond',{p_id:+(d.facc||d.fdec),p_accept:!!d.facc});FR=await rpc('cg_friend_list');toast(d.facc?'รับเป็นเพื่อนแล้ว':'ปฏิเสธแล้ว');drawFriends()});
+  if(d.frm){if(frArm!==d.frm){frArm=d.frm;const o=t.textContent;t.textContent='แน่ใจไหม?';setTimeout(()=>{if(frArm===d.frm){frArm=null;if(t.isConnected)t.textContent=o}},3000);return}
+    frArm=null;return guard(async()=>{await rpc('cg_friend_remove',{p_uid:+d.frm});FR=await rpc('cg_friend_list');toast('ลบแล้ว');drawFriends()})}});
 
 /* ===== กิจกรรม: เควสแบบสคริปต์ (แอดมินกำหนดเงื่อนไข + รางวัล) ===== */
 const QMET={kills:'ฆ่ามอน',login_days:'เข้าเล่น (วัน)',emotes:'ใช้อีโมท',hugs:'กอด',taps:'แตะตัวละคร',release_pet:'ปล่อยตัวเล็ก',own_items:'มีไอเทม',crystals:'มีคริสตัล'};
@@ -1714,9 +1760,9 @@ $('#lpEnter').onclick=enterGame;
 
 /* ===== แผงเปลี่ยนรูป/วิดีโอ (แอดมิน): ค่าเก็บในตาราง app_settings คีย์ ui_xxx · ภาพนิ่งแสดงเป็นรูป วิดีโอเล่นวนซ้ำ ===== */
 const UIS=[['login','พื้นหลังหน้าล็อกอิน','🌌'],['lobby','พื้นหลังล็อบบี้','🏞️'],['gem','ไอคอนคริสตัล 💎','💎'],
-  ['quest','ไอคอนภารกิจ','📋'],['shop','ไอคอนร้านค้า','🛍️'],['bag','ไอคอนคลังของ','🎒'],['adm','ไอคอนควบคุม','🛠️'],
+  ['friend','ไอคอนเพื่อน (ปุ่มข้างจอ + หัวข้อ)','🤝'],['fadd','ไอคอนปุ่ม/หัวข้อ เพิ่มเพื่อน','👋'],['fempty','รูปหน้าเพื่อนว่าง (ยังไม่มีเพื่อน)','🐾'],['shop','ไอคอนร้านค้า','🛍️'],['bag','ไอคอนคลังของ','🎒'],['adm','ไอคอนควบคุม','🛠️'],
   ['home','เมนูล่าง: หน้าหลัก','🏠'],['team','เมนูล่าง: ทีม','👥'],['act','ไอคอนกิจกรรม','📅'],['set','ไอคอนตั้งค่า','⚙️']];
-const UIE={'📋':'quest','🛍':'shop','🎒':'bag','🛠':'adm','🏠':'home','👥':'team','📅':'act','⚙':'set','💎':'gem'};   /* อีโมจิ (ไม่รวม FE0F) → คีย์ */
+const UIE={'🤝':'friend','👋':'fadd','🐾':'fempty','🛍':'shop','🎒':'bag','🛠':'adm','🏠':'home','👥':'team','📅':'act','⚙':'set','💎':'gem'};   /* อีโมจิ (ไม่รวม FE0F) → คีย์ */
 const uiK=k=>k==='login'?'login_bg_video':'ui_'+k,nf=t=>String(t).replace(/\uFE0F/g,'');
 let UI={};try{UI=JSON.parse(localStorage.getItem('ui_cache')||'{}')||{}}catch(e){}
 function isVid(u){return /\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/i.test(u||'')}
