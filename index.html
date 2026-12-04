@@ -1499,6 +1499,7 @@ $('#lpMute').onclick=()=>{const v=$('#lpVideo');v.muted=!v.muted;$('#lpMute').te
 
 /* เข้าสู่ระบบด้วย OAuth — เปิดแท็บ/หน้าต่างของ Google หรือ Facebook (ถ้าเบราว์เซอร์บล็อกป๊อปอัป จะเปลี่ยนหน้าแทน) */
 async function lpSignIn(provider){
+    lpMsg('Android='+typeof window.Android+' openExternal='+(window.Android?typeof window.Android.openExternal:'-'));
   const name='Google',w=480,h=640;
   lpPop=window.open('about:blank','lobby_oauth',`width=${w},height=${h},left=${Math.max(0,(screen.width-w)/2)},top=${Math.max(0,(screen.height-h)/2)}`);
   const opts={redirectTo:location.origin+location.pathname,skipBrowserRedirect:true};
