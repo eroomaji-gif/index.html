@@ -201,6 +201,12 @@ textarea.fld{min-height:96px;resize:vertical;font-family:ui-monospace,Menlo,Cons
 #lp .pg .ic{background:#f8fafc}
 #lp .note{font-size:10px;color:#94a3b8;text-align:center;margin-top:6px}
 #lp .note b{color:#475569}
+#lp input{-webkit-user-select:text;user-select:text;caret-color:auto}
+#lp .nmrow{display:flex;gap:8px;margin-bottom:6px}
+#lp .nmin{flex:1;min-width:0;padding:10px 12px;border:1px solid #cbd5e1;border-radius:12px;font:inherit;font-size:14px;color:#1e293b;background:#fff}
+#lp .dice{width:46px;border:1px solid #c7d2fe;background:#eef2ff;border-radius:12px;font-size:22px;cursor:pointer}
+#lp .dice:active{transform:scale(.95)}
+#lp .nmerr{min-height:16px;font-size:11px;color:#b91c1c;text-align:center;margin-bottom:8px}
 #lp .toast{position:static;opacity:1;transform:none;max-width:none;margin-bottom:12px;padding:9px 10px;border-radius:12px;font-size:11px;font-weight:500;background:#eef2ff;color:#4338ca;border:1px solid #e0e7ff}
 #lp .toast.err{background:#fef2f2;color:#b91c1c;border-color:#fecaca}
 #lp .spin{width:54px;height:54px;margin:6px auto 12px;border-radius:50%;border:3px solid #e0e7ff;border-top-color:#4f46e5;animation:lpSp 1s linear infinite}
@@ -253,6 +259,16 @@ textarea.fld{min-height:96px;resize:vertical;font-family:ui-monospace,Menlo,Cons
       <small id="lpBusyS">กรุณาทำต่อในหน้าต่างที่เปิดขึ้น</small>
     </section>
 
+    <section id="lpNameSet" class="hidden">
+      <div class="logo">✏️</div>
+      <h1>ตั้งชื่อของคุณ</h1>
+      <p class="sub">ชื่อนี้แสดงในเกมและไม่ซ้ำกับใคร · กด 🎲 เพื่อสุ่มชื่อ</p>
+      <div class="nmrow"><input type="text" id="lpNmIn" class="nmin" maxlength="16" placeholder="พิมพ์ชื่อ หรือกดลูกเต๋า" autocomplete="off"><button type="button" class="dice" id="lpDice" aria-label="สุ่มชื่อ">🎲</button></div>
+      <div class="nmerr" id="lpNmMsg"></div>
+      <button type="button" class="go" id="lpNmOk">ยืนยันชื่อนี้</button>
+      <p class="note">หลังจากนี้เปลี่ยนชื่อได้ฟรี 1 ครั้ง ครั้งต่อไปต้องใช้บัตรเปลี่ยนชื่อ</p>
+      <button type="button" class="lnk" id="lpOut2">สลับบัญชี</button>
+    </section>
     <section id="lpReady" class="ready hidden">
       <span class="okb" id="lpOk">เข้าสู่ระบบสำเร็จ!</span>
       <div class="me">
@@ -929,20 +945,56 @@ function outfit(){
 /* ===== โปรไฟล์: ใช้ข้อมูลจากโทเค็นที่ส่งมาที่หน้านี้ ===== */
 function jwt(){try{const b=T.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b+'='.repeat((4-b.length%4)%4)),c=>c.charCodeAt(0))))}catch(e){return{}}}
-function who(){
-  const j=jwt(),idn=((U&&U.identities)||[]).map(i=>i.identity_data||{}),m=Object.assign({},j.user_metadata,...idn,(U&&U.user_metadata)||{});
-  const av=m.avatar_url||m.picture||m.avatar||m.photo_url||m.photoURL||m.image||j.picture||j.avatar_url||'';
-  const nm=m.username||m.display_name||m.full_name||m.name||(((U&&U.email)||j.email||'').split('@')[0])||'ผู้เล่น';
+let MYN=null; /* ชื่อจากเซิร์ฟเวอร์ (ตาราง cg_names): {has_name,name,free_used,cards} — null = ยังไม่ได้ติดตั้ง SQL */
+async function loadMyName(){try{const r=await sb.rpc('cg_my_name');MYN=r.error?null:r.data}catch(e){MYN=null}}
+function who(){ /* ชื่อ/ไอคอนที่ผู้เล่นตั้งเอง (user_metadata.nick / game_avatar) — ไม่ดึงชื่อหรือรูปจาก Google/อีเมลมาแสดงอีก */
+  const j=jwt(),m=Object.assign({},j.user_metadata,(U&&U.user_metadata)||{});
+  const id=String((U&&U.id)||j.sub||''),n=id?parseInt(id.replace(/-/g,'').slice(0,8),16)%90000000+10000000:0;
+  const nm=(MYN&&MYN.name)||('ผู้เล่น'+(n?String(n).slice(-4):'')),av=String(m.game_avatar||'');
   return{av,nm}}
+function avHTML(w){const u=/^(https?:|data:)/.test(w.av);
+  return `<span${u||!w.av?'':' style="font-size:22px"'}>${esc(u||!w.av?w.nm.charAt(0).toUpperCase():w.av)}</span>`+(u?`<img src="${esc(w.av)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`:'')}
 function profile(){
   const e=eff(),fr=byId(+e.frame),bn=byId(+e.banner),w=who();
   const psg=[fr&&fr.image_url,bn&&bn.image_url,w.nm,w.av].join('|');if(psg===profile.s)return;profile.s=psg;
   $('#uname').textContent=w.nm;
   const ava=$('#ava');
   if(ava.dataset.s!==w.av||ava.dataset.n!==w.nm){ava.dataset.s=w.av;ava.dataset.n=w.nm;
-    ava.innerHTML=`<span>${esc(w.nm.charAt(0).toUpperCase())}</span>`+(w.av?`<img src="${esc(w.av)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`:'')}
+    ava.innerHTML=avHTML(w)}
   document.querySelectorAll('.frm').forEach(x=>x.remove());if(fr)$('.avw').insertAdjacentHTML('beforeend',`<img class="frm" src="${esc(fr.image_url)}" alt="">`);
   $('#prof').style.backgroundImage=bn?`linear-gradient(90deg,rgba(43,45,79,.1),rgba(43,45,79,.75)),url("${bn.image_url.replace(/"/g,'%22')}")`:''}
+
+/* ===== แก้ชื่อ + ไอคอนโปรไฟล์ (แตะที่ชื่อมุมซ้ายบน) =====
+   ชื่อ: อยู่ในตาราง cg_names (ไม่ซ้ำ) เปลี่ยนฟรี 1 ครั้ง แล้วต้องใช้บัตรเปลี่ยนชื่อ · ไอคอน: เก็บใน user_metadata.game_avatar เปลี่ยนได้ไม่จำกัด */
+const AVS=['🐱','🐶','🦊','🐰','🐻','🐼','🐸','🦄','🐯','🐵','🐧','🐥','🌸','⭐','🍙','🎮'];
+let pavSel='',pavInit='',pnArm=false;
+function pnRule(){
+  if(!MYN)return{ok:false,t:''};
+  if(!MYN.free_used)return{ok:true,free:true,t:'เปลี่ยนชื่อได้ฟรีอีก 1 ครั้ง'};
+  if(MYN.cards>0)return{ok:true,t:'การเปลี่ยนชื่อใช้บัตรเปลี่ยนชื่อ 1 ใบ (คุณมี '+MYN.cards+' ใบ)'};
+  return{ok:false,t:'สิทธิ์เปลี่ยนชื่อฟรีหมดแล้ว ต้องมีบัตรเปลี่ยนชื่อ (ได้จากกิจกรรม)'}}
+function openProfileEdit(){
+  const w=who(),c=pnRule();pavInit=pavSel=/^(https?:|data:)/.test(w.av)?'':w.av;pnArm=false;
+  openSheet(`<h2>✏️ โปรไฟล์<button class="x" data-x>✕</button></h2>
+  ${MYN?`<div class="lbl"><span>ชื่อที่แสดงในเกม</span><span>2–16 ตัวอักษร</span></div>
+  <input class="fld" id="pnIn" maxlength="16" value="${esc(w.nm)}" style="-webkit-user-select:text;user-select:text;caret-color:auto"${c.ok?'':' disabled'}>
+  <p class="mut" id="pnInfo">${esc(c.t)}</p>`:''}
+  <div class="lbl"><span>ไอคอนโปรไฟล์</span></div>
+  <div class="grid g4">${AVS.map(a=>`<button type="button" class="it${a===pavSel?' on':''}" data-pav="${a}" style="font-size:30px;line-height:1.3">${a}</button>`).join('')}<button type="button" class="it${pavSel===''?' on':''}" data-pav="" style="font-size:12px">ตัวอักษรแรกของชื่อ</button></div>
+  <div class="bar"><button class="btn" id="pnSave">บันทึก</button></div>
+  <p class="mut" style="margin-top:8px">ชื่อและไอคอนนี้ใช้เฉพาะในเกม ไม่ได้ดึงจากบัญชี Google</p>`)}
+$('#prof').onclick=openProfileEdit;
+sheetEl.addEventListener('input',e=>{if(e.target.id==='pnIn'){pnArm=false;const b=$('#pnSave');if(b)b.textContent='บันทึก'}});
+sheetEl.addEventListener('click',e=>{
+  const b=e.target.closest('[data-pav]');
+  if(b){pavSel=b.dataset.pav;sheetEl.querySelectorAll('[data-pav]').forEach(x=>x.classList.toggle('on',x===b));return}
+  if(!e.target.closest('#pnSave'))return;
+  guard(async()=>{
+    const inp=$('#pnIn'),nn=inp?inp.value.trim():'',chg=!!(MYN&&inp&&!inp.disabled&&nn!==MYN.name);
+    if(chg&&MYN.free_used&&!pnArm){pnArm=true;$('#pnSave').textContent='ยืนยันใช้บัตร 1 ใบ';return toast('กดอีกครั้งเพื่อยืนยันการใช้บัตรเปลี่ยนชื่อ')}
+    if(chg){const r=await sb.rpc('cg_set_name',{p_name:nn});if(r.error)throw new Error(r.error.message);MYN=r.data}
+    if(pavSel!==pavInit){const u=await sb.auth.updateUser({data:{game_avatar:pavSel}});if(u.error)throw u.error;if(u.data&&u.data.user)U=u.data.user}
+    profile.s=null;closeSheet();toast('บันทึกโปรไฟล์แล้ว')})});
 
 /* ===== โหลดข้อมูล ===== */
 const FD_KEY='lobby_force_default_char';
@@ -1203,7 +1255,7 @@ async function softDelete(id){
   if(r.error)throw new Error(r.error.message)}
 async function drawAdmin(){
   const st=sheetEl.scrollTop,sig=admTab+':'+((edit&&edit.id)||0)+':'+((qEdit&&qEdit.id)||0);
-  const tabs=[['items','ไอเทม'],['ch','ตัวละคร'],['pk','แพ็กคริสตัล'],['qs','เควส'],['ord','ออเดอร์']];
+  const tabs=[['items','ไอเทม'],['ch','ตัวละคร'],['pk','แพ็กคริสตัล'],['qs','เควส'],['ord','ออเดอร์'],['nm','ชื่อ/บัตร']];
   let body='';
   if(admTab==='items'){
     const all=await AC('items',()=>adminItems(false));
@@ -1290,6 +1342,13 @@ async function drawAdmin(){
     <select class="fld" id="q_k"><option value="daily">รายวัน (เช็กอิน)</option><option value="once">ครั้งเดียว</option><option value="code">ใส่รหัสกิจกรรม</option></select>
     <input class="fld" id="q_c" placeholder="รหัสกิจกรรม (เฉพาะแบบรหัส)"><input class="fld" id="q_r" type="number" min="0" placeholder="รางวัล (คริสตัล)"><div class="bar"><button class="btn" data-save-q>เพิ่มเควส</button></div></div>`+
     old.map(q=>`<div class="row"><div class="tx"><b>${esc(q.title)}</b><small>${q.kind} · +${q.reward} 💎 ${codes[q.id]?'· รหัส: '+esc(codes[q.id]):''} ${q.active?'':'(ปิด)'}</small></div><button class="btn gh" data-tog-q="${q.id}:${q.active}">${q.active?'ปิด':'เปิด'}</button><button class="btn red" data-del-q="${q.id}">ลบ</button></div>`).join('')+`</details>`}
+  else if(admTab==='nm'){
+    body=`<div class="row" style="flex-direction:column;align-items:stretch"><b>🎫 แจกบัตรเปลี่ยนชื่อ</b>
+    <small class="mut">ใส่ UID 8 หลักของผู้เล่น (เห็นในการ์ดหน้าล็อกอิน) และจำนวนใบ · ใส่ค่าติดลบเพื่อหักคืน</small>
+    <input class="fld" id="nmUid" inputmode="numeric" placeholder="UID ผู้เล่น" style="-webkit-user-select:text;user-select:text;caret-color:auto">
+    <input class="fld" id="nmQty" type="number" value="1" style="-webkit-user-select:text;user-select:text;caret-color:auto">
+    <div class="bar"><button class="btn gold" id="nmGrant">แจกบัตร</button></div>
+    <p class="mut" id="nmRes"></p></div>`}
   else{const all=(await sb.from('cg_orders').select('*').eq('status','pending').order('id')).data||[];
     body=(await Promise.all(all.map(async o=>{let u='';if(o.slip_path){const r=await sb.storage.from('slips').createSignedUrl(o.slip_path,300);u=r.data?r.data.signedUrl:''}
       return`<div class="row" style="flex-direction:column;align-items:stretch"><b>#${o.id} · ${o.crystals} 💎 · ฿${o.price}</b><small class="mut">ผู้ใช้ ${esc(o.user_id.slice(0,8))}</small>${u?`<a href="${esc(u)}" target="_blank"><img src="${esc(u)}" style="max-width:100%;max-height:220px;border-radius:10px;margin:6px 0"></a>`:'<small class="mut">ยังไม่มีสลิป</small>'}
@@ -1299,6 +1358,14 @@ async function drawAdmin(){
   if(sheetEl.dataset.sig===sig)sheetEl.scrollTop=st;sheetEl.dataset.sig=sig;
   if(admTab==='items')bindItemForm();
   if(admTab==='ch')bindCharForm()}
+sheetEl.addEventListener('click',e=>{
+  if(!e.target.closest('#nmGrant'))return;
+  guard(async()=>{
+    const uid=parseInt($('#nmUid').value,10),qty=parseInt($('#nmQty').value,10);
+    if(!uid||!qty)throw new Error('ใส่ UID และจำนวนให้ครบ');
+    const r=await sb.rpc('cg_admin_grant_name_cards',{p_uid:uid,p_qty:qty});
+    if(r.error)throw new Error(r.error.message);
+    $('#nmRes').textContent='สำเร็จ: '+r.data.name+' มีบัตรเปลี่ยนชื่อ '+r.data.qty+' ใบ';toast('อัปเดตบัตรแล้ว')})});
 
 function itemForm(){return{name:$('#f_name').value.trim(),slot:$('#f_slot').value,gender:'any',price:Math.max(0,parseInt($('#f_price').value)||0),anchor:$('#f_anchor').value,
   ox:+$('#f_ox').value,oy:+$('#f_oy').value,sc:+$('#f_sc').value,z:+$('#f_z').value||ZDEF[$('#f_slot').value]||10}}
@@ -1483,7 +1550,7 @@ sheetEl.addEventListener('click',e=>{const t=e.target.closest('[data-adm],[data-
 /* ===== ล็อกอิน (Google / Facebook ผ่าน Supabase Auth) — เกมเปิดเองได้ ไม่ต้องใช้เว็บหลัก ===== */
 const LP=$('#lp'),DEF_VIDEO='https://assets.mixkit.co/videos/preview/mixkit-stars-in-space-1610-large.mp4',POP_KEY='lobby_oauth_popup';
 let lpTm,lpPop=null,lpTimer=0,lpDone=false,entered=false;
-const lpv=n=>['lpChoice','lpBusy','lpReady'].forEach(id=>$('#'+id).classList.toggle('hidden',id!==n));
+const lpv=n=>['lpChoice','lpBusy','lpNameSet','lpReady'].forEach(id=>$('#'+id).classList.toggle('hidden',id!==n));
 function lpMsg(m,err){const t=$('#lpToast');t.textContent=m;t.classList.toggle('err',!!err);t.classList.remove('hidden');clearTimeout(lpTm);lpTm=setTimeout(()=>t.classList.add('hidden'),4500)}
 const POPUP=(()=>{try{return!!window.opener&&window.opener!==window&&Date.now()-(+localStorage.getItem(POP_KEY)||0)<600000&&/[?&](code|error)=|access_token=/.test(location.search+location.hash)}catch(e){return false}})();
 
@@ -1527,13 +1594,30 @@ addEventListener('message',async e=>{
 
 /* มีเซสชันแล้ว → โชว์การ์ดโปรไฟล์ + ปุ่มเข้าเกม (แอดมินจะเห็นเมนูเปลี่ยนวิดีโอ) */
 async function lpSession(s){
-  T=s.access_token;U=s.user;const w=who(),n=parseInt(String(U.id).replace(/-/g,'').slice(0,8),16)%90000000+10000000;
-  $('#lpName').textContent=w.nm;$('#lpMail').textContent=U.email||'';$('#lpUid').textContent=n;
-  $('#lpAv').innerHTML=`<span>${esc(w.nm.charAt(0).toUpperCase())}</span>`+(w.av?`<img src="${esc(w.av)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`:'');
-  lpv('lpReady');
+  T=s.access_token;U=s.user;
+  await loadMyName();
+  const n=parseInt(String(U.id).replace(/-/g,'').slice(0,8),16)%90000000+10000000;
+  const fill=()=>{const w=who();$('#lpName').textContent=w.nm;$('#lpMail').textContent=U.email||'';$('#lpUid').textContent=n;$('#lpAv').innerHTML=avHTML(w)};
+  fill();
+  if(MYN&&!MYN.has_name&&!OVL)lpNameStart(()=>{fill();lpv('lpReady')});else lpv('lpReady');
   try{const a=await sb.rpc('is_rental_admin');isAdmin=a.data===true}catch(e){isAdmin=false}
   $('#lpAdmin').classList.toggle('hidden',!isAdmin)}
+/* ตั้งชื่อครั้งแรก: สุ่มชื่อ(ลูกเต๋า)หรือพิมพ์เอง ก่อนเข้าล็อบบี้ — เซิร์ฟเวอร์เช็กชื่อซ้ำให้ */
+function lpNameStart(done){
+  lpv('lpNameSet');
+  const inp=$('#lpNmIn'),msg=$('#lpNmMsg'),ok=$('#lpNmOk');msg.textContent='';
+  const dice=async()=>{try{const r=await sb.rpc('cg_random_name');if(r.error)throw r.error;inp.value=r.data;msg.textContent=''}catch(e){msg.textContent='สุ่มชื่อไม่สำเร็จ ลองกดลูกเต๋าอีกครั้ง'}};
+  $('#lpDice').onclick=dice;
+  ok.onclick=async()=>{
+    const v=inp.value.trim();
+    if(v.length<2){msg.textContent='ชื่อต้องมีอย่างน้อย 2 ตัวอักษร';return}
+    ok.disabled=true;msg.textContent='';
+    try{const r=await sb.rpc('cg_set_name',{p_name:v});if(r.error)throw new Error(r.error.message);MYN=r.data;done()}
+    catch(e){msg.textContent=e.message||'ตั้งชื่อไม่สำเร็จ'}
+    finally{ok.disabled=false}};
+  if(!inp.value)dice()}
 $('#lpOut').onclick=async()=>{try{await sb.auth.signOut()}catch(e){}location.reload()};
+$('#lpOut2').onclick=$('#lpOut').onclick;
 
 /* อัปโหลดวิดีโอพื้นหลัง — เฉพาะแอดมิน (Supabase ก็บังคับสิทธิ์ซ้ำฝั่งเซิร์ฟเวอร์) */
 $('#lpUp').onclick=()=>{if(isAdmin)$('#lpFile').click()};
@@ -1557,7 +1641,6 @@ $('#lpEnter').onclick=enterGame;
 
 (async function boot(){
   app.classList.add('hidden');
-  try{const n=document.querySelector('#lp .note');if(n)n.append(' [DEBUG Android='+typeof window.Android+' openExternal='+(window.Android?typeof window.Android.openExternal:'-')+']')}catch(e){}
   sb=supabase.createClient(SUPABASE_URL,ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce',storageKey:'lobby-auth'}});
   sb.auth.onAuthStateChange((ev,s)=>{if(s)T=s.access_token;if(ev==='SIGNED_OUT'&&entered)location.reload()});
   const q=new URLSearchParams(location.search),err=q.get('error_description')||q.get('error');
