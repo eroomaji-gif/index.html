@@ -91,7 +91,7 @@ button,.it,.sb,.cta,.btn,.nav button,.tabs button,.x{touch-action:manipulation;-
 #wheel text{pointer-events:none}
 /* ===== ร้านค้าแบบใหม่: การ์ดไอเทม + ป๊อปอัปรายละเอียด ===== */
 .sc{position:relative;background:#fff;border:2px solid var(--ink);border-radius:12px;overflow:hidden;cursor:pointer}
-.sc.on{border-color:var(--sky2);box-shadow:0 0 0 2px var(--sky2)}.sc.dis{filter:grayscale(1);opacity:.5}
+.sc.on{border-color:var(--sky2);box-shadow:0 0 0 2px var(--sky2)}.sc.dis{filter:grayscale(1);opacity:.5}.sc.own{filter:grayscale(1);opacity:.6}
 .scimg{position:relative;aspect-ratio:1;background:var(--panel)}.scimg>img{width:100%;height:100%;object-fit:contain;display:block}
 .scimg .gb{left:4px;top:4px}
 .pr{position:absolute;top:4px;right:4px;background:var(--ink);color:#fff;border-radius:8px;padding:1px 7px;font-size:11px;font-weight:700;display:inline-flex;gap:3px;align-items:center}
@@ -898,7 +898,9 @@ const DEFCARD={id:0,slot:'character',name:DEFAULT_DEF.name,price:0,gender:DEFAUL
 const has=it=>it.id===0||S.owned.includes(it.id);   /* เป็นเจ้าของ = ซื้อ/รับไว้แล้วเท่านั้น (ฟรีต้องกด "รับ" ก่อน) */
 const isEq=it=>it.slot==='character'?(+S.equipped.character||0)===it.id:+S.equipped[it.slot]===it.id;
 const gbadge=it=>it.gender&&it.gender!=='any'?`<i class="gb ${it.gender}">${GICON[it.gender]}</i>`:'';
-const shopList=()=>{let l=items.filter(i=>i.slot===shopTab&&(shopMode==='shop'?i.active!==false:has(i)));if(shopTab==='character')l=[DEFCARD,...l];return l};
+const shopList=()=>{let l=items.filter(i=>i.slot===shopTab&&(shopMode==='shop'?i.active!==false:has(i)));if(shopTab==='character')l=[DEFCARD,...l];
+  const own=x=>shopMode==='shop'&&has(x)?1:0;   /* ในร้านค้า: ของที่มีแล้วไปอยู่ล่างสุด */
+  return l.map((x,n)=>[x,n]).sort((p,q)=>own(p[0])-own(q[0])||(+p[0].price||0)-(+q[0].price||0)||p[1]-q[1]).map(x=>x[0])};   /* ฟรี → แพงสุด → ของที่มีแล้ว (ราคาเท่ากันคงลำดับเดิม) */
 const gemI='<span class="gem" style="width:12px;height:12px"></span>';
 const priceTag=i=>has(i)?(isEq(i)?'<span class="pr eq">ใส่อยู่</span>':'<span class="pr own">มีแล้ว</span>'):(i.price===0?'<span class="pr fr">ฟรี</span>':`<span class="pr">${gemI} ${i.price}</span>`);
 const cartBtn=i=>{
@@ -906,7 +908,7 @@ const cartBtn=i=>{
   if(isEq(i))return i.slot==='character'?'<button class="cart eq" disabled>✅</button>':`<button class="cart eq" data-un="${i.slot}" aria-label="ถอด">✅</button>`;
   return i.slot==='character'?`<button class="cart have" data-pick="${i.id}">ใช้</button>`:`<button class="cart have" data-eq="${i.id}">ใส่</button>`};
 function shopCard(i,curCh){const bad=i.slot!=='character'&&!fits(i,curCh);
-  return`<div class="sc ${i.id===sel?'on':''} ${bad?'dis':''}" data-it="${i.id}"><div class="scimg">${gbadge(i)}<img src="${esc(i.image_url)}" alt="" decoding="async">${priceTag(i)}</div><div class="scn"><span class="nm">${esc(i.name)}</span>${cartBtn(i)}</div></div>`}
+  return`<div class="sc ${i.id===sel?'on':''} ${bad?'dis':''} ${shopMode==='shop'&&has(i)?'own':''}" data-it="${i.id}"><div class="scimg">${gbadge(i)}<img src="${esc(i.image_url)}" alt="" decoding="async">${priceTag(i)}</div><div class="scn"><span class="nm">${esc(i.name)}</span>${cartBtn(i)}</div></div>`}
 /* ป๊อปอัปรายละเอียดไอเทม: กดการ์ดแล้วเด้งทันที (ใช้รูปที่โหลดไว้แล้ว) และลองสวมบนตัวละครด้านหลังให้เห็นเลย */
 let popId=null;
 const popCh=makeChar($('#popCh'));
