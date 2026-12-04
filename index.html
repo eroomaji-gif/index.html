@@ -95,7 +95,7 @@ button,.it,.sb,.cta,.btn,.nav button,.tabs button,.x{touch-action:manipulation;-
 .scimg{position:relative;aspect-ratio:1;background:var(--panel)}.scimg>img{width:100%;height:100%;object-fit:contain;display:block}
 .scimg .gb{left:4px;top:4px}
 .pr{position:absolute;top:4px;right:4px;background:var(--ink);color:#fff;border-radius:8px;padding:1px 7px;font-size:11px;font-weight:700;display:inline-flex;gap:3px;align-items:center}
-.pr.fr{background:#16a34a}.pr.own{background:var(--sky2)}.pr.eq{background:#0f9d58}
+.pr.act{background:#d9a21f;color:#2b1c00}.pr.fr{background:#16a34a}.pr.own{background:var(--sky2)}.pr.eq{background:#0f9d58}
 .scn{display:flex;align-items:stretch;border-top:2px solid var(--ink)}
 .scn .nm{flex:1;min-width:0;padding:6px;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cart{flex:none;min-width:38px;padding:0 6px;border:0;border-left:2px solid var(--ink);background:var(--gold);font:inherit;font-size:15px;font-weight:700;color:var(--ink)}
@@ -906,7 +906,7 @@ async function claimItem(id){
 const acDone=new Set();
 function autoClaim(){   /* ของฟรีที่ผู้เล่นใส่อยู่ก่อนระบบนี้ → บันทึกเป็นเจ้าของให้เงียบ ๆ */
   Object.values(S.equipped).forEach(v=>{const id=+v;if(!id||acDone.has(id)||S.owned.includes(id))return;
-    const it=items.find(i=>i.id===id);if(it&&it.price===0&&it.active!==false){acDone.add(id);enqueue(()=>claimItem(id),true)}})}
+    const it=items.find(i=>i.id===id);if(it&&it.price===0&&it.active!==false&&!questOnly(it)){acDone.add(id);enqueue(()=>claimItem(id),true)}})}
 
 /* ===== ร้านค้า / ตู้เสื้อผ้า (รวมแท็บตัวละคร) ===== */
 let shopTab='character',shopMode='shop',sel=null;
@@ -917,8 +917,9 @@ const gbadge=it=>it.gender&&it.gender!=='any'?`<i class="gb ${it.gender}">${GICO
 const shopList=()=>{let l=items.filter(i=>i.slot===shopTab&&(shopMode==='shop'?i.active!==false:has(i)));if(shopTab==='character')l=[DEFCARD,...l];
   const own=x=>shopMode==='shop'&&has(x)?1:0;   /* ในร้านค้า: ของที่มีแล้วไปอยู่ล่างสุด */
   return l.map((x,n)=>[x,n]).sort((p,q)=>own(p[0])-own(q[0])||(+p[0].price||0)-(+q[0].price||0)||p[1]-q[1]).map(x=>x[0])};   /* ฟรี → แพงสุด → ของที่มีแล้ว (ราคาเท่ากันคงลำดับเดิม) */
+const questOnly=i=>!!i&&quests.some(q=>q.kind==='script'&&q.reward_item===i.id);
 const gemI='<span class="gem" style="width:12px;height:12px"></span>';
-const priceTag=i=>has(i)?(isEq(i)?'<span class="pr eq">ใส่อยู่</span>':'<span class="pr own">มีแล้ว</span>'):(i.price===0?'<span class="pr fr">ฟรี</span>':`<span class="pr">${gemI} ${i.price}</span>`);
+const priceTag=i=>has(i)?(isEq(i)?'<span class="pr eq">ใส่อยู่</span>':'<span class="pr own">มีแล้ว</span>'):questOnly(i)?'<span class="pr act">🎯 กิจกรรมเท่านั้น</span>':(i.price===0?'<span class="pr fr">ฟรี</span>':`<span class="pr">${gemI} ${i.price}</span>`);
 const cartBtn=i=>{
   if(!has(i))return`<button class="cart" data-cart="${i.id}" aria-label="ดู/ซื้อ">🛒</button>`;
   if(isEq(i))return i.slot==='character'?'<button class="cart eq" disabled>✅</button>':`<button class="cart eq" data-un="${i.slot}" aria-label="ถอด">✅</button>`;
@@ -929,7 +930,7 @@ function shopCard(i,curCh){const bad=i.slot!=='character'&&!fits(i,curCh);
 let popId=null;
 const popCh=makeChar($('#popCh'));
 bindDrag($('#popCh'),popCh,(dx,dy,d)=>{const r=$('#popCh').getBoundingClientRect(),w=r.width||1,h=r.height||1;popCh.c.x+=dx/w*100;popCh.c.y+=dy/h*100;popCh.c.vx=popCh.c.vx*.5+dx/d/w*100*.5;popCh.c.vy=popCh.c.vy*.5+dy/d/h*100*.5},()=>true);
-function popActions(s){const curCh=charDef(S.equipped.character),acq=s.price===0?`<button class="btn gold" data-claim="${s.id}">รับฟรี</button>`:`<button class="btn gold" data-buy="${s.id}">ซื้อ</button>`;
+function popActions(s){const curCh=charDef(S.equipped.character),acq=questOnly(s)?'<button class="btn gh" disabled>🎯 รับได้จากกิจกรรมเท่านั้น</button>':s.price===0?`<button class="btn gold" data-claim="${s.id}">รับฟรี</button>`:`<button class="btn gold" data-buy="${s.id}">ซื้อ</button>`;
   if(s.slot==='character')return has(s)?(isEq(s)?'<button class="btn gh" disabled>กำลังใช้อยู่</button>':`<button class="btn" data-pick="${s.id}">ใช้ตัวละครนี้</button>`):acq;
   if(has(s))return isEq(s)?`<button class="btn gh" data-un="${s.slot}">ถอด</button>`:(fits(s,curCh)?`<button class="btn" data-eq="${s.id}">ใส่</button>`:`<button class="btn" disabled>ใส่ไม่ได้ (ชุด${GEN[s.gender]})</button>`);
   return acq}
@@ -988,6 +989,7 @@ async function doPick(id){
   enqueue(async()=>{if(id===0){try{await rpc('cg_unequip',{p_slot:'character'});setForceDef(0)}catch(e){setForceDef(1)}}else{await rpc('cg_equip',{p_item:id});setForceDef(0)}})}
 async function doGet(id,free){
   const it=items.find(i=>i.id===id);if(!it||has(it))return;
+  if(questOnly(it))return toast('รับได้จากกิจกรรมเท่านั้น',1);
   if(!free&&S.crystals<it.price){try{await refreshState(true)}catch(e){}if(S.crystals<it.price){paintShop();return toast('คริสตัลไม่พอ',1)}}
   S.owned=[...S.owned,id];if(!free){S.crystals-=it.price;$('#cry').textContent=S.crystals.toLocaleString('en-US')}
   paintShop();toast(free?'รับแล้ว':'ซื้อสำเร็จ');
@@ -1088,7 +1090,7 @@ sheetEl.addEventListener('click',e=>{if(!e.target.closest('[data-slip]'))return;
     await rpc('cg_attach_slip',{p_order:curOrder,p_slip:path});toast('ส่งแล้ว รอตรวจสอบ ✅');closeSheet()})});
 
 /* ===== แผงควบคุมแอดมิน ===== */
-let admTab='items',edit=null,qEdit=null;
+let admTab='items',edit=null,qEdit=null,rwFlow=null;
 $('#bA').onclick=()=>{admTab='items';edit=null;admCache={};drawAdmin()};
 const IMGX=/\.(png|jpe?g|webp|gif|avif|bmp|svg)$/i,MIMES={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',gif:'image/gif',avif:'image/avif',bmp:'image/bmp',svg:'image/svg+xml'};
 const isImgFile=f=>!!f&&(/^image\//.test(f.type)||IMGX.test(f.name||''));
@@ -1162,7 +1164,7 @@ async function drawAdmin(){
     const codes={};((await sb.from('cg_quest_codes').select('*')).data||[]).forEach(c=>codes[c.quest_id]=c.code);
     const sq=all.filter(q=>q.kind==='script'),old=all.filter(q=>q.kind!=='script');window._sq=sq;
     const src={};((await sb.from('cg_quest_src').select('*')).data||[]).forEach(r=>src[r.quest_id]=r.code);window._src=src;
-    const its=await AC('items',()=>adminItems(false));const nm={};its.forEach(i=>nm[i.id]=i);
+    const its=[...(await AC('chars',()=>adminItems(true))),...(await AC('items',()=>adminItems(false)))];const nm={};its.forEach(i=>nm[i.id]=i);
     const e=qEdit||{id:null,sort:Math.max(0,...sq.map(q=>q.sort))+1,title:'',descr:'',script:'',reward:0,reward_item:null,active:true,starts_at:null,ends_at:null,code:''};
     const sel=e.reward_item&&nm[e.reward_item];
     body=`<div class="row" style="flex-direction:column;align-items:stretch"><b>${e.id?'แก้ไขเควสที่ '+e.sort:'＋ เพิ่มเควสที่ '+e.sort}</b>
@@ -1183,9 +1185,10 @@ async function drawAdmin(){
     • ข้อความ label จะแสดงให้ผู้เล่นเห็นใต้หลอด</div></details>
     <small class="mut">รางวัล</small>
     <input class="fld" id="sq_r" type="number" min="0" placeholder="คริสตัล (0 = ไม่แจก)" value="${e.reward||''}">
-    <select class="fld" id="sq_i" onchange="document.getElementById('sq_ip').src=this.selectedOptions[0].dataset.img||''"><option value="">— ไม่แจกไอเทม —</option>${ISLOTS.map(k=>{const g=its.filter(i=>i.slot===k);return g.length?`<optgroup label="${SLOTS[k]}">${g.map(i=>`<option value="${i.id}" data-img="${esc(i.image_url)}" ${i.id===e.reward_item?'selected':''}>${esc(i.name)}${i.active?'':' (ปิดขาย)'}</option>`).join('')}</optgroup>`:''}).join('')}</select>
+    <select class="fld" id="sq_i" onchange="document.getElementById('sq_ip').src=this.selectedOptions[0].dataset.img||''"><option value="">— ไม่แจกไอเทม —</option>${['character',...ISLOTS].map(k=>{const g=its.filter(i=>i.slot===k);return g.length?`<optgroup label="${SLOTS[k]}">${g.map(i=>`<option value="${i.id}" data-img="${esc(i.image_url)}" ${i.id===e.reward_item?'selected':''}>${esc(i.name)}${i.active?'':' (ปิดขาย)'}</option>`).join('')}</optgroup>`:''}).join('')}</select>
     <img id="sq_ip" src="${sel?esc(sel.image_url):''}" alt="" style="width:64px;height:64px;object-fit:contain;background:var(--panel);border-radius:10px;align-self:flex-start">
-    <small class="mut">อยากให้ไอเทมเป็นรางวัลอย่างเดียว: อัปโหลดที่แท็บ "ไอเทม" แล้วติ๊กปิดขาย จากนั้นมาเลือกที่นี่</small>
+    <div class="bar" style="margin-top:0"><button type="button" class="btn gh" data-rw="item">＋ อัปโหลดไอเทมใหม่</button><button type="button" class="btn gh" data-rw="ch">＋ อัปโหลดตัวละครใหม่</button></div>
+    <small class="mut">เลือกของที่มีอยู่แล้วหรืออัปโหลดใหม่ก็ได้ · ของที่เป็นรางวัลเควสจะขึ้นในร้านว่า “กิจกรรมเท่านั้น” และซื้อไม่ได้</small>
     <small class="mut">ช่วงเวลาเควส (เว้นว่าง = ไม่จำกัด) · วัน/เดือน/ปี ชั่วโมง:นาที:วินาที</small>
     <label class="mut">เริ่ม<input class="fld" type="datetime-local" step="1" id="sq_b" value="${toLoc(e.starts_at)}"></label>
     <label class="mut">สิ้นสุด<input class="fld" type="datetime-local" step="1" id="sq_e" value="${toLoc(e.ends_at)}"></label>
@@ -1202,6 +1205,7 @@ async function drawAdmin(){
     body=(await Promise.all(all.map(async o=>{let u='';if(o.slip_path){const r=await sb.storage.from('slips').createSignedUrl(o.slip_path,300);u=r.data?r.data.signedUrl:''}
       return`<div class="row" style="flex-direction:column;align-items:stretch"><b>#${o.id} · ${o.crystals} 💎 · ฿${o.price}</b><small class="mut">ผู้ใช้ ${esc(o.user_id.slice(0,8))}</small>${u?`<a href="${esc(u)}" target="_blank"><img src="${esc(u)}" style="max-width:100%;max-height:220px;border-radius:10px;margin:6px 0"></a>`:'<small class="mut">ยังไม่มีสลิป</small>'}
       <div class="bar"><button class="btn" data-ok="${o.id}" ${o.slip_path?'':'disabled'}>อนุมัติ</button><button class="btn red" data-no="${o.id}">ปฏิเสธ</button></div></div>`}))).join('')||'<p class="mut">ไม่มีออเดอร์ที่รอตรวจ</p>'}
+  if(rwFlow&&(admTab==='items'||admTab==='ch'))body=`<div class="row" style="background:#fff4d6;flex-direction:column;align-items:stretch"><b>🎯 กำลังสร้าง${admTab==='ch'?'ตัวละคร':'ไอเทม'}รางวัลให้เควส “${esc(rwFlow.q.title||'ใหม่')}”</b><small>อัปโหลดและกดบันทึกตามปกติ แล้วระบบจะพากลับไปที่เควสโดยเลือกรางวัลให้เอง (ของชิ้นนี้ซ่อนจากร้านจนกว่าจะบันทึกเควส และเป็นของกิจกรรมเท่านั้น)</small><div class="bar"><button class="btn gh" data-rw-cancel>ยกเลิก กลับไปเควส</button></div></div>`+body;
   openSheet(`<h2>🛠️ แผงควบคุม<button class="x" data-x>✕</button></h2><div class="tabs">${tabs.map(t=>`<button class="${t[0]===admTab?'on':''}" data-adm="${t[0]}">${t[1]}</button>`).join('')}</div>${body}`);
   if(sheetEl.dataset.sig===sig)sheetEl.scrollTop=st;sheetEl.dataset.sig=sig;
   if(admTab==='items')bindItemForm();
@@ -1337,36 +1341,44 @@ async function saveChar(){
       if(f){const u=await upImg(f);parts[k]=mkPart(k,u,await imgNat(u))}else if(o)parts[k]=o;else throw new Error('ยังไม่ได้เลือกรูป: '+PART_TH[k])}
     data={type:'rig',rarity,ar:CAN_AR,neck:M.neck,parts,rev:Date.now()};cover=parts.head.src;
   }
-  const row={slot:'character',name,price,gender,image_url:cover,anchor:'char',ox:0,oy:0,sc:100,z:0,char_data:data};
-  const r=edit&&edit.id?await sb.from('cg_items').update(row).eq('id',edit.id):await sb.from('cg_items').insert(row);
-  if(r.error)throw new Error(r.error.message)}
+  const row={slot:'character',name,price,gender,image_url:cover,anchor:'char',ox:0,oy:0,sc:100,z:0,char_data:data};if(rwFlow&&!(edit&&edit.id))row.active=false;
+  const r=edit&&edit.id?await sb.from('cg_items').update(row).eq('id',edit.id):await sb.from('cg_items').insert(row).select('id');
+  if(r.error)throw new Error(r.error.message);
+  return(!(edit&&edit.id)&&r.data&&r.data[0])?r.data[0].id:null}
+async function finishRw(id){const q=rwFlow.q;q.reward_item=id;q.newItem=id;qEdit=q;rwFlow=null;admTab='qs';edit=null;tmp=null;tmpChar=null;await load();toast('สร้างรางวัลแล้ว · เลือกให้ในเควสแล้ว กดบันทึกเควสได้เลย');drawAdmin()}
 
-sheetEl.addEventListener('click',e=>{const t=e.target.closest('[data-adm],[data-edit-item],[data-del-item],[data-new-item],[data-save-item],[data-edit-char],[data-del-char],[data-new-char],[data-save-char],[data-save-pk],[data-save-q],[data-save-sq],[data-edit-sq],[data-new-sq],[data-chip],[data-test-sq],[data-tog-q],[data-del-q],[data-ok],[data-no]');if(!t)return;const d=t.dataset;
-  if(d.saveSq!==undefined)guard(async()=>{const g=i=>$('#'+i),title=g('sq_t').value.trim(),script=g('sq_s').value.trim(),it=g('sq_i').value,reward=parseInt(g('sq_r').value)||0;
+sheetEl.addEventListener('click',e=>{const t=e.target.closest('[data-adm],[data-edit-item],[data-del-item],[data-new-item],[data-save-item],[data-edit-char],[data-del-char],[data-new-char],[data-save-char],[data-save-pk],[data-save-q],[data-save-sq],[data-edit-sq],[data-new-sq],[data-chip],[data-test-sq],[data-rw],[data-rw-cancel],[data-tog-q],[data-del-q],[data-ok],[data-no]');if(!t)return;const d=t.dataset;
+  if(d.rw!==undefined){const g=i=>$('#'+i),dt=v=>v?new Date(v).toISOString():null;
+    rwFlow={kind:d.rw,q:{id:qEdit?qEdit.id:null,sort:parseInt(g('sq_n').value)||0,title:g('sq_t').value,descr:g('sq_d').value,code:g('sq_s').value,reward:parseInt(g('sq_r').value)||0,reward_item:g('sq_i').value?+g('sq_i').value:null,active:g('sq_a').checked,starts_at:dt(g('sq_b').value),ends_at:dt(g('sq_e').value),newItem:qEdit&&qEdit.newItem||null}};
+    admTab=d.rw==='ch'?'ch':'items';edit=null;tmp=null;tmpChar=null;drawAdmin()}
+  else if(d.rwCancel!==undefined){qEdit=rwFlow?rwFlow.q:qEdit;rwFlow=null;admTab='qs';drawAdmin()}
+  else if(d.saveSq!==undefined)guard(async()=>{const g=i=>$('#'+i),title=g('sq_t').value.trim(),script=g('sq_s').value.trim(),it=g('sq_i').value,reward=parseInt(g('sq_r').value)||0;
     if(!title)throw new Error('ใส่ชื่อเควส');if(!script)throw new Error('ใส่โค้ดเควส');if(!reward&&!it)throw new Error('ใส่รางวัลคริสตัล หรือเลือกไอเทมอย่างน้อย 1 อย่าง');
     const tb=g('sq_b').value,te=g('sq_e').value;if(tb&&te&&new Date(te)<=new Date(tb))throw new Error('เวลาสิ้นสุดต้องหลังเวลาเริ่ม');
     const rid=await rpc('cg_admin_save_quest_code',{p_id:qEdit?qEdit.id:null,p_no:parseInt(g('sq_n').value)||0,p_title:title,p_descr:g('sq_d').value.trim(),p_code:script,p_reward:reward,p_item:it?+it:null,p_active:g('sq_a').checked});
+    if(qEdit&&qEdit.newItem&&it&&+it===qEdit.newItem)await sb.from('cg_items').update({active:true}).eq('id',qEdit.newItem);
     const tu=await sb.from('cg_quests').update({starts_at:tb?new Date(tb).toISOString():null,ends_at:te?new Date(te).toISOString():null}).eq('id',rid);if(tu.error)throw new Error('บันทึกเวลาไม่สำเร็จ: '+tu.error.message);
     const was=!!qEdit;qEdit=null;await load();drawAdmin();toast(was?'บันทึกเควสแล้ว':'เพิ่มเควสแล้ว · พร้อมเพิ่มเควสถัดไป')})
   else if(d.editSq!==undefined){const q=(window._sq||[]).find(q=>q.id===+d.editSq);qEdit=q?{...q,code:(window._src||{})[q.id]||''}:null;drawAdmin()}
   else if(d.newSq!==undefined){qEdit=null;drawAdmin()}
   else if(d.chip!==undefined){const ta=$('#sq_s');if(ta.value.trim()&&!confirm('แทนที่โค้ดเดิมด้วยตัวอย่างนี้?'))return;ta.value=QTPL[+d.chip][1];ta.focus()}
   else if(d.testSq!==undefined)guard(async()=>{const o=$('#sq_out');o.textContent='กำลังทดสอบ...';try{const r=await rpc('cg_admin_test_quest_code',{p_code:$('#sq_s').value});o.textContent=r.length?'✅ รันผ่าน\n'+r.map(x=>`${x.label}: ${x.cur} / ${x.target}`+(+x.cur>=+x.target?' ✓':'')).join('\n'):'⚠️ ไม่มีแถวผลลัพธ์'}catch(er){o.textContent='❌ '+er.message}})
-  else if(d.adm){admTab=d.adm;qEdit=null;edit=null;tmp=null;tmpChar=null;drawAdmin()}
+  else if(d.adm){if(rwFlow&&d.adm==='qs'){qEdit=rwFlow.q;rwFlow=null}else if(!rwFlow)qEdit=null;admTab=d.adm;edit=null;tmp=null;tmpChar=null;drawAdmin()}
   else if(d.editItem!==undefined){edit=window._all.find(i=>i.id===+d.editItem);drawAdmin()}
   else if(d.newItem!==undefined){edit=null;tmp=null;drawAdmin()}
   else if(d.editChar!==undefined){(async()=>{try{const r=await sb.from('cg_items').select('*').eq('id',+d.editChar).single();if(r.error)throw new Error(r.error.message);edit=r.data;tmpChar=null;drawAdmin()}catch(er){toast(er.message,1)}})()}
   else if(d.newChar!==undefined){edit=null;tmpChar=null;drawAdmin()}
-  else if(d.saveChar!==undefined)guard(async()=>{await saveChar();edit=null;tmpChar=null;await load();toast('บันทึกตัวละครแล้ว');drawAdmin()})
+  else if(d.saveChar!==undefined)guard(async()=>{const nid=await saveChar();if(rwFlow&&nid)return finishRw(nid);edit=null;tmpChar=null;await load();toast('บันทึกตัวละครแล้ว');drawAdmin()})
   else if(d.delChar)guard(async()=>{if(!confirm('ลบตัวละครนี้ออกจากร้าน? ผู้ที่ซื้อ/รับไปแล้วจะยังเป็นเจ้าของถาวร'))return;await softDelete(+d.delChar);await load();drawAdmin()})
   else if(d.delItem)guard(async()=>{if(!confirm('ลบไอเทมนี้ออกจากร้าน? ผู้ที่ซื้อ/รับไปแล้วจะยังเป็นเจ้าของถาวร'))return;await softDelete(+d.delItem);await load();drawAdmin()})
-  else if(d.saveItem!==undefined)guard(async()=>{const f=itemForm();if(!f.name)throw new Error('ใส่ชื่อไอเทม');let url=edit&&edit.image_url;const file=$('#f_file').files[0];
+  else if(d.saveItem!==undefined)guard(async()=>{const f=itemForm();if(!f.name)throw new Error('ใส่ชื่อไอเทม');if(rwFlow&&!(edit&&edit.id))f.active=false;let url=edit&&edit.image_url;const file=$('#f_file').files[0];
     if(file)url=await upImg(file);
     let fxData=null;
     if(f.slot==='effect'){
       if(fxPrev){toast('กำลังอัปโหลดเอฟเฟกต์…');const fx=await fxToStorage(fxPrev);fxData={type:'fx',fx,rev:Date.now()};if(!url)url=await fxCover(fx);f.anchor='char'}
     }
-    if(!url)throw new Error(f.slot==='effect'?'เลือกไฟล์เอฟเฟกต์หรือรูปไอเทมก่อน':'เลือกรูปไอเทมก่อน');const row={...f,image_url:url};if(fxData)row.char_data=fxData;const r=edit&&edit.id?await sb.from('cg_items').update(row).eq('id',edit.id):await sb.from('cg_items').insert(row);if(r.error)throw new Error(r.error.message);
+    if(!url)throw new Error(f.slot==='effect'?'เลือกไฟล์เอฟเฟกต์หรือรูปไอเทมก่อน':'เลือกรูปไอเทมก่อน');const row={...f,image_url:url};if(fxData)row.char_data=fxData;const r=edit&&edit.id?await sb.from('cg_items').update(row).eq('id',edit.id):await sb.from('cg_items').insert(row).select('id');if(r.error)throw new Error(r.error.message);
+    if(rwFlow&&!(edit&&edit.id)&&r.data&&r.data[0])return finishRw(r.data[0].id);
     if(fxData&&edit&&edit.id)delete CD[edit.id];edit=null;tmp=null;fxPrev=null;await load();toast('บันทึกแล้ว');drawAdmin()})
   else if(d.savePk!==undefined)guard(async()=>{const rows=[...document.querySelectorAll('[data-pkrow]')];for(const r of rows){const g=k=>r.querySelector(`[data-k="${k}"]`);
     const u=await sb.from('cg_packages').update({crystals:parseInt(g('crystals').value),price:parseInt(g('price').value),label:g('label').value.trim(),active:g('active').checked}).eq('id',+r.dataset.pkrow);if(u.error)throw new Error(u.error.message)}
