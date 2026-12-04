@@ -806,7 +806,7 @@ function makeChar(box){
   function grab(cx,cy){const r=box.getBoundingClientRect();
     c.gx=clamp((cx-r.left)/r.width*100-c.x,0,100);c.gy=clamp((cy-r.top)/r.height*100-c.y,0,100)}
   function pull(vx,vy){c.fvx=c.fvx*.4+vx*.6;c.fvy=c.fvy*.4+vy*.6}   // ความเร็วนิ้ว (px/วินาที)
-  return{c,frame,look,setOutfit,setChar,grab,pull,ar:()=>(cur&&cur.ar)||CAN_AR,lines:()=>cur&&cur.type==='engine'&&cur.cfg.lines&&cur.cfg.lines.length?cur.cfg.lines:null}
+  return{c,frame,look,setOutfit,setChar,grab,pull,ar:()=>(cur&&cur.ar)||CAN_AR,lines:()=>cur&&cur.type==='engine'&&cur.cfg.lines&&cur.cfg.lines.length?cur.cfg.lines:null,snd:()=>(cur&&cur.type==='engine'&&cur.cfg.sounds)||null}
 }
 const main=makeChar($('#main')),pet=makeChar($('#pet')),petEl=$('#pet'),mb=$('#main'),say=$('#say');
 main.setChar(DEFAULT_DEF);pet.setChar(DEFAULT_DEF);
@@ -837,13 +837,14 @@ function lcSave(){try{
   if(OVL&&!ovl.on)ovlStart()}catch(e){}})();
 const lines=['สวัสดี!','เล่นด้วยกันไหม','จั๊กจี้!','พร้อมแล้ว'];let sayT;
 const petW=()=>PET_BASE*S.scale/100,petH=()=>petW()/pet.ar();
-function tap(ch,withSay){if(ch===main)questEvent('taps');ch.c.vy=-140;ch.c.hv+=(Math.random()-.5)*90;ch.c.kick=1;if(withSay){const L=(ch.lines&&ch.lines())||lines;say.textContent=L[Math.random()*L.length|0];say.classList.add('on');clearTimeout(sayT);sayT=setTimeout(()=>say.classList.remove('on'),1500)}}
+function sndPlay(ch,k){try{const m=ch.snd&&ch.snd(),a=m&&m[k];if(!a||!a.src.length)return;const o=new Audio(a.src[Math.random()*a.src.length|0]);o.volume=a.vol;o.play().catch(()=>{})}catch(e){}}
+function tap(ch,withSay){sndPlay(ch,'tap');if(ch===main)questEvent('taps');ch.c.vy=-140;ch.c.hv+=(Math.random()-.5)*90;ch.c.kick=1;if(withSay){const L=(ch.lines&&ch.lines())||lines;say.textContent=L[Math.random()*L.length|0];say.classList.add('on');clearTimeout(sayT);sayT=setTimeout(()=>say.classList.remove('on'),1500)}}
 function bindDrag(el,ch,moveFn,canDrag){
-  let on=false,px=0,py=0,pt=0,mv=0;
-  el.addEventListener('pointerdown',e=>{ch.c.tp={x:e.clientX,y:e.clientY};on=true;mv=0;px=e.clientX;py=e.clientY;pt=performance.now();e.stopPropagation();el.setPointerCapture(e.pointerId);ch.c.drag=canDrag();if(ch.c.drag)ch.grab(e.clientX,e.clientY)});
+  let on=false,px=0,py=0,pt=0,mv=0,hT=0,lg=0;
+  el.addEventListener('pointerdown',e=>{clearTimeout(hT);hT=setTimeout(()=>{if(on&&mv<10)sndPlay(ch,'hold')},700);ch.c.tp={x:e.clientX,y:e.clientY};on=true;mv=0;px=e.clientX;py=e.clientY;pt=performance.now();e.stopPropagation();el.setPointerCapture(e.pointerId);ch.c.drag=canDrag();if(ch.c.drag)ch.grab(e.clientX,e.clientY)});
   el.addEventListener('pointermove',e=>{if(!on)return;ch.c.tp={x:e.clientX,y:e.clientY};const n=performance.now(),d=Math.max(.008,(n-pt)/1000),dx=e.clientX-px,dy=e.clientY-py;
-    if(canDrag()){moveFn(dx,dy,d);ch.pull(dx/d,dy/d)}mv+=Math.abs(dx)+Math.abs(dy);px=e.clientX;py=e.clientY;pt=n});
-  const up=()=>{ch.c.tp=null;if(!on)return;on=false;ch.c.drag=false;ch.c.ex=0;if(mv<8)tap(ch,ch===main)};
+    if(canDrag()){moveFn(dx,dy,d);ch.pull(dx/d,dy/d)}mv+=Math.abs(dx)+Math.abs(dy);if(mv>14&&n-lg>900){lg=n;sndPlay(ch,'drag')}px=e.clientX;py=e.clientY;pt=n});
+  const up=()=>{ch.c.tp=null;clearTimeout(hT);if(!on)return;on=false;ch.c.drag=false;ch.c.ex=0;if(mv<8)tap(ch,ch===main)};
   el.addEventListener('pointerup',up);el.addEventListener('pointercancel',()=>{on=false;ch.c.drag=false;ch.c.tp=null})}
 bindDrag(mb,main,(dx,dy,d)=>{const r=mb.getBoundingClientRect(),w=r.width,h=r.height;main.c.x+=dx/w*100;main.c.y+=dy/h*100;main.c.vx=main.c.vx*.5+dx/d/w*100*.5;main.c.vy=main.c.vy*.5+dy/d/h*100*.5},()=>!S.locked);
 const pos={x:20,y:300,tx:20,ty:300,wait:0};
@@ -1522,12 +1523,15 @@ function grabJson(txt,from){ /* ดึงก้อน {...} ที่สมด�
     if(ch==='"'||ch==="'"){str=ch;continue}
     if(ch==='{')d++;else if(ch==='}'){d--;if(d===0)return txt.slice(a,i+1)}}
   return null}
+function cleanSnd(o){const r={};if(!o||typeof o!=='object')return null;
+  ['tap','shake','hold','head','belly','drag','idle','walk'].forEach(k=>{const x=o[k];if(!x||!Array.isArray(x.src))return;const src=x.src.filter(u=>typeof u==='string'&&/^(data:audio\/|https?:\/\/)/.test(u)).slice(0,6);if(src.length)r[k]={src,vol:Math.min(1,Math.max(0,x.vol==null?1:+x.vol||0))}});
+  return Object.keys(r).length?r:null}
 function engineOf(o){
   if(!o||!Array.isArray(o.parts)||!o.parts.length)return null;
   if(!o.parts.every(p=>p&&p.src&&isFinite(+p.w)&&isFinite(+p.h)&&(p.px!=null||p.s!=null)))return null;
   const parts=o.parts.map((p,i)=>({id:p.id||('p'+i),name:String(p.name||('ชิ้น '+(i+1))),src:p.src,w:+p.w,h:+p.h,ox:+p.ox||0,oy:+p.oy||0,s:+p.s||1,px:p.px==null?50:+p.px,py:p.py==null?50:+p.py,role:p.role||'',
     motion:p.motion||'none',amp:p.amp==null?50:+p.amp,follow:p.follow||''}));
-  return{engine:true,cfg:{parts,lines:Array.isArray(o.lines)?o.lines.filter(x=>typeof x==='string').slice(0,12):[]}}}
+  return{engine:true,cfg:{parts,lines:Array.isArray(o.lines)?o.lines.filter(x=>typeof x==='string').slice(0,12):[],sounds:cleanSnd(o.sounds)}}}
 function parseRigText(txt){
   let o=null;txt=String(txt||'').replace(/^\uFEFF/,'').trim();
   const ci=txt.search(/\bCFG\s*=\s*\{/);   /* ไฟล์ character.html ที่ส่งออกจากเครื่องมือต่อชิ้นส่วน */
