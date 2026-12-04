@@ -15,12 +15,13 @@ body{background:#1d1e33;display:flex;justify-content:center;font-family:"Prompt"
 .dome{position:absolute;left:50%;top:60px;width:130%;aspect-ratio:1;transform:translateX(-50%);border-radius:50%;border:26px solid rgba(255,255,255,.18);background:radial-gradient(circle at 50% 40%,rgba(255,255,255,.25),transparent 65%)}
 .floor{position:absolute;left:-10%;right:-10%;bottom:-6%;height:36%;border-radius:50% 50% 0 0/22% 22% 0 0;background:linear-gradient(#e2e1ea,#c8c6d6)}
 .top{position:absolute;top:0;left:0;right:0;padding:calc(12px + env(safe-area-inset-top,0px)) 12px 0;display:flex;justify-content:space-between;gap:8px;z-index:6}
-.chip{position:relative;display:flex;align-items:center;gap:8px;background:var(--ink) center/cover;color:#fff;border-radius:16px;padding:6px 14px 6px 6px;font-weight:700;font-size:14px;border:0;font-family:inherit;overflow:hidden}
+.chip{position:relative;display:flex;align-items:center;gap:8px;background:var(--ink) center/cover;color:#fff;border-radius:16px;padding:6px 14px 6px 6px;font-weight:700;font-size:14px;border:0;font-family:inherit}
 .chip.cr{padding:7px 14px}
-.avw{position:relative;width:38px;height:38px;flex:none}
+#prof{z-index:3}
+.avw{position:relative;width:38px;height:38px;flex:none;--frp:14px;margin-right:6px}
 .ava{width:100%;height:100%;border-radius:50%;background:#ffd9e6;color:var(--ink);display:grid;place-items:center;font-size:17px;overflow:hidden}
 .ava img,.frm{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.frm{inset:-6px;width:calc(100% + 12px);height:calc(100% + 12px);object-fit:contain;pointer-events:none}
+.frm{inset:calc(var(--frp) * -1);width:calc(100% + var(--frp) * 2);height:calc(100% + var(--frp) * 2);object-fit:contain;pointer-events:none;z-index:2}
 .gem{width:18px;height:18px;display:inline-block;background:linear-gradient(135deg,#a8f0ff,#2aa7e0);clip-path:polygon(50% 0,100% 35%,50% 100%,0 35%)}
 .title{position:absolute;top:calc(66px + env(safe-area-inset-top,0px));left:0;right:0;display:flex;justify-content:center;gap:10px;z-index:5}
 .name{background:var(--ink);color:#fff;border:2px solid var(--gold);border-radius:12px;padding:6px 18px;font-weight:700;font-size:16px}
