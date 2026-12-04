@@ -280,7 +280,7 @@ textarea.fld{min-height:96px;resize:vertical;font-family:ui-monospace,Menlo,Cons
       <div class="adm hidden" id="lpAdmin">
         <small>🛠 แอดมิน — วิดีโอพื้นหลังหน้าล็อกอิน</small>
         <div><button type="button" id="lpUp">🎬 อัปโหลดวิดีโอ</button><button type="button" id="lpRst">↺ ใช้ค่าเริ่มต้น</button></div>
-        <input type="file" id="lpFile" accept="video/*" class="hidden">
+        <input type="file" id="lpFile" accept="image/*,video/*" class="hidden">
       </div>
     </section>
   </main>
@@ -1630,14 +1630,8 @@ $('#lpOut2').onclick=$('#lpOut').onclick;
 /* อัปโหลดวิดีโอพื้นหลัง — เฉพาะแอดมิน (Supabase ก็บังคับสิทธิ์ซ้ำฝั่งเซิร์ฟเวอร์) */
 $('#lpUp').onclick=()=>{if(isAdmin)$('#lpFile').click()};
 $('#lpFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!isAdmin)return;
-  if(!/^video\//.test(f.type))return lpMsg('เลือกไฟล์วิดีโอเท่านั้น',1);
-  if(f.size>50*1048576)return lpMsg('ไฟล์ใหญ่เกิน 50MB',1);
-  lpMsg('กำลังอัปโหลดวิดีโอ...');
-  try{const ext=((f.name.split('.').pop()||'mp4').toLowerCase().replace(/[^a-z0-9]/g,''))||'mp4',path='bg_'+Date.now()+'.'+ext;
-    const up=await sb.storage.from('login-bg').upload(path,f,{contentType:f.type,cacheControl:'31536000'});if(up.error)throw up.error;
-    const url=sb.storage.from('login-bg').getPublicUrl(path).data.publicUrl;
-    const s=await sb.from('app_settings').upsert({key:'login_bg_video',value:url,updated_at:new Date().toISOString()});if(s.error)throw s.error;
-    lpSetVideo(url);lpMsg('เปลี่ยนวิดีโอพื้นหลังแล้ว')}catch(err){lpMsg('อัปโหลดไม่สำเร็จ: '+(err.message||err),1)}};
+  lpMsg('กำลังอัปโหลด...');
+  try{await uiUpload('login',f);lpMsg(f.type.startsWith('video/')?'เปลี่ยนวิดีโอพื้นหลังแล้ว':'เปลี่ยนรูปพื้นหลังแล้ว')}catch(err){lpMsg('อัปโหลดไม่สำเร็จ: '+(err.message||err),1)}};
 $('#lpRst').onclick=async()=>{if(!isAdmin)return;try{const r=await sb.from('app_settings').delete().eq('key','login_bg_video');if(r.error)throw r.error;lpSetVideo(DEF_VIDEO);lpMsg('กลับไปใช้วิดีโอเริ่มต้นแล้ว')}catch(err){lpMsg('ทำไม่สำเร็จ: '+(err.message||err),1)}};
 
 /* เข้าเกม */
