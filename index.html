@@ -1023,12 +1023,26 @@ const QMET={kills:'ฆ่ามอน',login_days:'เข้าเล่น (ว
 const _p2=n=>String(n).padStart(2,'0');
 const toLoc=iso=>{if(!iso)return'';const d=new Date(iso);return`${d.getFullYear()}-${_p2(d.getMonth()+1)}-${_p2(d.getDate())}T${_p2(d.getHours())}:${_p2(d.getMinutes())}:${_p2(d.getSeconds())}`};
 const fmtDT=iso=>{if(!iso)return'';const d=new Date(iso);return`${_p2(d.getDate())}/${_p2(d.getMonth()+1)}/${d.getFullYear()} ${_p2(d.getHours())}:${_p2(d.getMinutes())}:${_p2(d.getSeconds())}`};
+const QTPL=[
+['พื้นฐาน',`select 'ฆ่ามอน' as label, q_gain('kills') as cur, 10 as target`],
+['หลายเงื่อนไข',`select 'ฆ่ามอน', q_gain('kills'), 10
+union all
+select 'แตะตัวละคร', q_gain('taps'), 50
+union all
+select 'เข้าเล่น (วัน)', q_gain('login_days'), 3`],
+['มีอาวุธในคลัง',`select 'มีอาวุธ', count(*), 2
+from cg_inventory i join cg_items t on t.id = i.item_id
+where i.user_id = q_uid() and t.slot = 'weapon'`],
+['สวมใส่ไอเทม #ID',`select 'สวมใส่ไอเทมที่กำหนด', count(*), 1
+from cg_equipped where user_id = q_uid() and item_id = 1`],
+['ยอดเติมเงิน (บาท)',`select 'เติมเงินสะสม (บาท)', coalesce(sum(price), 0), 100
+from cg_orders where user_id = q_uid() and status = 'paid'`]];
 let scQ=[];
 async function loadSQ(){try{scQ=(await rpc('cg_quests_state'))||[];
   if(scQ.length){const r=await sb.from('cg_quests').select('id,ends_at').in('id',scQ.map(q=>q.id));const m={};(r.data||[]).forEach(x=>m[x.id]=x.ends_at);scQ.forEach(q=>q.ends_at=m[q.id]||null)}}catch(e){}
   const d=$('#adot');if(d)d.classList.toggle('hidden',!scQ.some(q=>q.done&&!q.claimed))}
 const QE={};let qeT=0;
-function questEvent(m){if(!sb||!U||!scQ.some(q=>(q.conds||[]).some(c=>c.m===m)))return;QE[m]=(QE[m]||0)+1;clearTimeout(qeT);qeT=setTimeout(flushQE,2500)}
+function questEvent(m){if(!sb||!U||!scQ.length)return;QE[m]=(QE[m]||0)+1;clearTimeout(qeT);qeT=setTimeout(flushQE,2500)}
 async function flushQE(){clearTimeout(qeT);const o={...QE};Object.keys(QE).forEach(k=>delete QE[k]);
   for(const m in o){let n=o[m];while(n>0){const c=Math.min(n,20);n-=c;try{await sb.rpc('cg_quest_event',{p_metric:m,p_n:c})}catch(e){}}}}
 function questCard(q){
@@ -1147,15 +1161,26 @@ async function drawAdmin(){
     const all=(await sb.from('cg_quests').select('*').order('sort').order('id')).data||[];
     const codes={};((await sb.from('cg_quest_codes').select('*')).data||[]).forEach(c=>codes[c.quest_id]=c.code);
     const sq=all.filter(q=>q.kind==='script'),old=all.filter(q=>q.kind!=='script');window._sq=sq;
+    const src={};((await sb.from('cg_quest_src').select('*')).data||[]).forEach(r=>src[r.quest_id]=r.code);window._src=src;
     const its=await AC('items',()=>adminItems(false));const nm={};its.forEach(i=>nm[i.id]=i);
-    const e=qEdit||{id:null,sort:Math.max(0,...sq.map(q=>q.sort))+1,title:'',descr:'',script:'',reward:0,reward_item:null,active:true,starts_at:null,ends_at:null};
+    const e=qEdit||{id:null,sort:Math.max(0,...sq.map(q=>q.sort))+1,title:'',descr:'',script:'',reward:0,reward_item:null,active:true,starts_at:null,ends_at:null,code:''};
     const sel=e.reward_item&&nm[e.reward_item];
     body=`<div class="row" style="flex-direction:column;align-items:stretch"><b>${e.id?'แก้ไขเควสที่ '+e.sort:'＋ เพิ่มเควสที่ '+e.sort}</b>
     <div style="display:flex;gap:8px"><input class="fld" id="sq_n" type="number" min="0" value="${e.sort}" style="width:90px" title="เลขเควส (ลำดับ)"><input class="fld" id="sq_t" placeholder="ชื่อเควส" value="${esc(e.title)}"></div>
     <input class="fld" id="sq_d" placeholder="รายละเอียด (ไม่ใส่ก็ได้)" value="${esc(e.descr)}">
-    <small class="mut">สคริปต์เงื่อนไข — 1 บรรทัด = 1 เงื่อนไข (ต้องครบทุกบรรทัด) · แตะปุ่มเพื่อเติมบรรทัด</small>
-    <div class="chips">${Object.values(QMET).map(n=>`<button type="button" data-chip="${n}">${n}</button>`).join('')}</div>
-    <textarea class="fld" id="sq_s" placeholder="ฆ่ามอน 10&#10;แตะตัวละคร 50&#10;เช็กอิน 3">${esc(e.script)}</textarea>
+    <small class="mut">โค้ดเควส (SQL) — ทำงานบนเซิร์ฟเวอร์ Supabase · ต้องคืนแถว <b>label, cur, target</b> (1 แถว = 1 หลอด · เควสสำเร็จเมื่อทุกแถว cur ≥ target)</small>
+    <div class="chips">${QTPL.map((t,k)=>`<button type="button" data-chip="${k}">${t[0]}</button>`).join('')}</div>
+    <textarea class="fld" id="sq_s" spellcheck="false" style="min-height:170px" placeholder="select 'ฆ่ามอน' as label, q_gain('kills') as cur, 10 as target">${esc(e.code||'')}</textarea>
+    <div class="bar" style="margin-top:0"><button type="button" class="btn gh" data-test-sq>▶ ทดสอบโค้ด (ใช้บัญชีคุณ)</button></div>
+    <div id="sq_out" class="mut" style="white-space:pre-wrap"></div>
+    <details><summary class="mut" style="cursor:pointer">วิธีเขียน / ฟังก์ชันที่ใช้ได้</summary><div class="mut" style="line-height:1.6;margin-top:4px">
+    • <b>q_uid()</b> = ผู้เล่นที่กำลังตรวจ<br>
+    • <b>q_gain('kills')</b> = ที่ทำเพิ่มนับจากตอนผู้เล่นเปิดเควสครั้งแรก<br>
+    • <b>q_total('kills')</b> = ยอดสะสมทั้งหมด<br>
+    • ตัวนับ: kills, login_days, emotes, hugs, taps, release_pet, own_items, crystals<br>
+    • ตารางที่ดึงได้: cg_inventory, cg_equipped, cg_items, cg_wallets, cg_orders, cg_wheel_state ฯลฯ ใช้ where user_id = q_uid()<br>
+    • เขียนเป็น SELECT เดียว ห้ามใช้ ; และคอมเมนต์ · อ่านข้อมูลได้อย่างเดียว ถูกจำกัดเวลา 3 วินาที · ได้สูงสุด 10 แถว<br>
+    • ข้อความ label จะแสดงให้ผู้เล่นเห็นใต้หลอด</div></details>
     <small class="mut">รางวัล</small>
     <input class="fld" id="sq_r" type="number" min="0" placeholder="คริสตัล (0 = ไม่แจก)" value="${e.reward||''}">
     <select class="fld" id="sq_i" onchange="document.getElementById('sq_ip').src=this.selectedOptions[0].dataset.img||''"><option value="">— ไม่แจกไอเทม —</option>${ISLOTS.map(k=>{const g=its.filter(i=>i.slot===k);return g.length?`<optgroup label="${SLOTS[k]}">${g.map(i=>`<option value="${i.id}" data-img="${esc(i.image_url)}" ${i.id===e.reward_item?'selected':''}>${esc(i.name)}${i.active?'':' (ปิดขาย)'}</option>`).join('')}</optgroup>`:''}).join('')}</select>
@@ -1167,7 +1192,7 @@ async function drawAdmin(){
     <label style="font-size:13px"><input type="checkbox" id="sq_a" ${e.active?'checked':''}> เปิดใช้งาน</label>
     <div class="bar"><button class="btn" data-save-sq>${e.id?'บันทึกการแก้ไข':'เพิ่มเควส'}</button>${e.id?'<button class="btn gh" data-new-sq>＋ เควสถัดไป</button>':''}</div></div>`+
     (sq.length?'<b style="display:block;margin:12px 0 6px">เควสกิจกรรม</b>':'')+
-    sq.map(q=>`<div class="row"><div class="tx"><b><span class="nob">${q.sort}</span>${esc(q.title)}</b><small>${esc((q.script||'').split('\n').filter(x=>x.trim()).join(' · '))}</small><small>+${q.reward} 💎${q.reward_item?' · '+esc((nm[q.reward_item]||{}).name||'ไอเทม #'+q.reward_item):''} ${q.active?'':'(ปิด)'}</small>${q.starts_at||q.ends_at?`<small>🕒 ${q.starts_at?fmtDT(q.starts_at):'ทันที'} → ${q.ends_at?fmtDT(q.ends_at):'ไม่จำกัด'}</small>`:''}</div><button class="btn gh" data-edit-sq="${q.id}">แก้</button><button class="btn gh" data-tog-q="${q.id}:${q.active}">${q.active?'ปิด':'เปิด'}</button><button class="btn red" data-del-q="${q.id}">ลบ</button></div>`).join('')+
+    sq.map(q=>`<div class="row"><div class="tx"><b><span class="nob">${q.sort}</span>${esc(q.title)}</b><small>&lt;/&gt; ${esc(((window._src||{})[q.id]||q.script||'').split('\n').filter(x=>x.trim())[0]||'(ยังไม่มีโค้ด)')}</small><small>+${q.reward} 💎${q.reward_item?' · '+esc((nm[q.reward_item]||{}).name||'ไอเทม #'+q.reward_item):''} ${q.active?'':'(ปิด)'}</small>${q.starts_at||q.ends_at?`<small>🕒 ${q.starts_at?fmtDT(q.starts_at):'ทันที'} → ${q.ends_at?fmtDT(q.ends_at):'ไม่จำกัด'}</small>`:''}</div><button class="btn gh" data-edit-sq="${q.id}">แก้</button><button class="btn gh" data-tog-q="${q.id}:${q.active}">${q.active?'ปิด':'เปิด'}</button><button class="btn red" data-del-q="${q.id}">ลบ</button></div>`).join('')+
     `<details style="margin-top:12px"><summary class="mut" style="cursor:pointer">เควสแบบเดิม (รายวัน / ครั้งเดียว / รหัส)</summary>
     <div class="row" style="flex-direction:column;align-items:stretch;margin-top:8px"><b>เพิ่มเควสแบบเดิม</b><input class="fld" id="q_t" placeholder="ชื่อเควส"><input class="fld" id="q_d" placeholder="รายละเอียด">
     <select class="fld" id="q_k"><option value="daily">รายวัน (เช็กอิน)</option><option value="once">ครั้งเดียว</option><option value="code">ใส่รหัสกิจกรรม</option></select>
@@ -1316,16 +1341,17 @@ async function saveChar(){
   const r=edit&&edit.id?await sb.from('cg_items').update(row).eq('id',edit.id):await sb.from('cg_items').insert(row);
   if(r.error)throw new Error(r.error.message)}
 
-sheetEl.addEventListener('click',e=>{const t=e.target.closest('[data-adm],[data-edit-item],[data-del-item],[data-new-item],[data-save-item],[data-edit-char],[data-del-char],[data-new-char],[data-save-char],[data-save-pk],[data-save-q],[data-save-sq],[data-edit-sq],[data-new-sq],[data-chip],[data-tog-q],[data-del-q],[data-ok],[data-no]');if(!t)return;const d=t.dataset;
+sheetEl.addEventListener('click',e=>{const t=e.target.closest('[data-adm],[data-edit-item],[data-del-item],[data-new-item],[data-save-item],[data-edit-char],[data-del-char],[data-new-char],[data-save-char],[data-save-pk],[data-save-q],[data-save-sq],[data-edit-sq],[data-new-sq],[data-chip],[data-test-sq],[data-tog-q],[data-del-q],[data-ok],[data-no]');if(!t)return;const d=t.dataset;
   if(d.saveSq!==undefined)guard(async()=>{const g=i=>$('#'+i),title=g('sq_t').value.trim(),script=g('sq_s').value.trim(),it=g('sq_i').value,reward=parseInt(g('sq_r').value)||0;
-    if(!title)throw new Error('ใส่ชื่อเควส');if(!script)throw new Error('ใส่เงื่อนไขอย่างน้อย 1 บรรทัด');if(!reward&&!it)throw new Error('ใส่รางวัลคริสตัล หรือเลือกไอเทมอย่างน้อย 1 อย่าง');
+    if(!title)throw new Error('ใส่ชื่อเควส');if(!script)throw new Error('ใส่โค้ดเควส');if(!reward&&!it)throw new Error('ใส่รางวัลคริสตัล หรือเลือกไอเทมอย่างน้อย 1 อย่าง');
     const tb=g('sq_b').value,te=g('sq_e').value;if(tb&&te&&new Date(te)<=new Date(tb))throw new Error('เวลาสิ้นสุดต้องหลังเวลาเริ่ม');
-    const rid=await rpc('cg_admin_save_quest',{p_id:qEdit?qEdit.id:null,p_no:parseInt(g('sq_n').value)||0,p_title:title,p_descr:g('sq_d').value.trim(),p_script:script,p_reward:reward,p_item:it?+it:null,p_active:g('sq_a').checked});
+    const rid=await rpc('cg_admin_save_quest_code',{p_id:qEdit?qEdit.id:null,p_no:parseInt(g('sq_n').value)||0,p_title:title,p_descr:g('sq_d').value.trim(),p_code:script,p_reward:reward,p_item:it?+it:null,p_active:g('sq_a').checked});
     const tu=await sb.from('cg_quests').update({starts_at:tb?new Date(tb).toISOString():null,ends_at:te?new Date(te).toISOString():null}).eq('id',rid);if(tu.error)throw new Error('บันทึกเวลาไม่สำเร็จ: '+tu.error.message);
     const was=!!qEdit;qEdit=null;await load();drawAdmin();toast(was?'บันทึกเควสแล้ว':'เพิ่มเควสแล้ว · พร้อมเพิ่มเควสถัดไป')})
-  else if(d.editSq!==undefined){qEdit=(window._sq||[]).find(q=>q.id===+d.editSq)||null;drawAdmin()}
+  else if(d.editSq!==undefined){const q=(window._sq||[]).find(q=>q.id===+d.editSq);qEdit=q?{...q,code:(window._src||{})[q.id]||''}:null;drawAdmin()}
   else if(d.newSq!==undefined){qEdit=null;drawAdmin()}
-  else if(d.chip!==undefined){const ta=$('#sq_s');ta.value=(ta.value.trim()?ta.value.trim()+'\n':'')+d.chip+' 10';ta.focus()}
+  else if(d.chip!==undefined){const ta=$('#sq_s');if(ta.value.trim()&&!confirm('แทนที่โค้ดเดิมด้วยตัวอย่างนี้?'))return;ta.value=QTPL[+d.chip][1];ta.focus()}
+  else if(d.testSq!==undefined)guard(async()=>{const o=$('#sq_out');o.textContent='กำลังทดสอบ...';try{const r=await rpc('cg_admin_test_quest_code',{p_code:$('#sq_s').value});o.textContent=r.length?'✅ รันผ่าน\n'+r.map(x=>`${x.label}: ${x.cur} / ${x.target}`+(+x.cur>=+x.target?' ✓':'')).join('\n'):'⚠️ ไม่มีแถวผลลัพธ์'}catch(er){o.textContent='❌ '+er.message}})
   else if(d.adm){admTab=d.adm;qEdit=null;edit=null;tmp=null;tmpChar=null;drawAdmin()}
   else if(d.editItem!==undefined){edit=window._all.find(i=>i.id===+d.editItem);drawAdmin()}
   else if(d.newItem!==undefined){edit=null;tmp=null;drawAdmin()}
