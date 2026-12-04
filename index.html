@@ -94,7 +94,7 @@ button,.it,.sb,.cta,.btn,.nav button,.tabs button,.x{touch-action:manipulation;-
 .sc{position:relative;background:#fff;border:2px solid var(--ink);border-radius:12px;overflow:hidden;cursor:pointer}
 .sc.on{border-color:var(--sky2);box-shadow:0 0 0 2px var(--sky2)}.sc.dis{filter:grayscale(1);opacity:.5}.sc.own{filter:grayscale(1);opacity:.6}
 .scimg{position:relative;aspect-ratio:1;background:var(--panel)}.scimg>img{width:100%;height:100%;object-fit:contain;display:block}
-.scimg .gb{left:4px;top:4px}
+.scimg .gb{left:4px;top:4px}.scimg .rmv{position:absolute;right:4px;top:4px;z-index:3;width:30px;height:30px;border:0;border-radius:50%;background:var(--red);color:#fff;font-size:15px;line-height:1;padding:0;cursor:pointer}
 .pr{position:absolute;top:4px;right:4px;background:var(--ink);color:#fff;border-radius:8px;padding:1px 7px;font-size:11px;font-weight:700;display:inline-flex;gap:3px;align-items:center}
 .pr.act{background:#d9a21f;color:#2b1c00}.pr.fr{background:#16a34a}.pr.own{background:var(--sky2)}.pr.eq{background:#0f9d58}
 .scn{display:flex;align-items:stretch;border-top:2px solid var(--ink)}
@@ -164,12 +164,6 @@ textarea.fld{min-height:96px;resize:vertical;font-family:ui-monospace,Menlo,Cons
 @keyframes xpRun{to{transform:translateX(170%)}}
 .xpbar.max i{background:linear-gradient(90deg,#ffe08a,#ffb347)}
 .lvrow img{width:44px;height:44px;object-fit:contain;background:var(--panel);border-radius:10px;flex:none}
-  /* ซ่อนกล่องชื่อตัวละคร + ความแรร์ */
-.title{display:none!important}
-
-/* กล่องเหรียญให้เล็กพอดี */
-.chip.cr{align-self:center;padding:4px 10px;gap:6px;font-size:13px;border-radius:12px}
-.chip.cr .gem{width:16px;height:16px}
 </style>
 </head>
 <body>
@@ -1103,6 +1097,18 @@ function autoClaim(){   /* ของฟรีที่ผู้เล่นใ�
 let shopTab='character',shopMode='shop',sel=null;
 const DEFCARD={id:0,slot:'character',name:DEFAULT_DEF.name,price:0,gender:DEFAULT_GENDER,image_url:M.parts.find(p=>p.k==='head').src};
 const has=it=>it.id===0||S.owned.includes(it.id);   /* เป็นเจ้าของ = ซื้อ/รับไว้แล้วเท่านั้น (ฟรีต้องกด "รับ" ก่อน) */
+/* แอดมิน: ของที่ถูกลบออกจากเกมแล้ว (ซ่อนจากร้าน) แต่ยังค้างในคลังตัวเอง → กดลบออกจากคลังของตัวเองได้ (ไม่กระทบผู้เล่นคนอื่น) */
+let REM=new Set();
+const canRm=i=>!!i&&isAdmin&&shopMode!=='shop'&&i.id>0&&REM.has(i.id)&&has(i);
+const rmBtn=i=>canRm(i)?`<button class="btn red" data-rm="${i.id}">🗑 ลบออกจากคลังของฉัน</button>`:'';
+async function loadRemoved(){if(!isAdmin)return;const ids=S.owned.filter(id=>id>0);if(!ids.length){REM=new Set();return}
+  let r=await sb.from('cg_items').select('id,active,deleted').in('id',ids);if(r.error)r=await sb.from('cg_items').select('id,active').in('id',ids);
+  REM=new Set((r.data||[]).filter(x=>x.deleted===true||(x.deleted===undefined&&x.active===false)).map(x=>x.id))}
+async function doRemove(id){const it=items.find(i=>i.id===id);if(!canRm(it))return;
+  if(!confirm('ลบ "'+(it.name||id)+'" ออกจากคลังของคุณถาวร?\nมีผลกับบัญชีแอดมินของคุณเท่านั้น ผู้เล่นคนอื่นยังมีไอเทมนี้อยู่'))return;
+  await guard(async()=>{await rpc('cg_admin_drop_item',{p_item:id});
+    S.owned=S.owned.filter(x=>x!==id);Object.keys(S.equipped).forEach(k=>{if(+S.equipped[k]===id)delete S.equipped[k]});REM.delete(id);
+    if(sel===id)sel=null;closePop();pv={};lcSave();paintShop();toast('ลบออกจากคลังแล้ว');try{await refreshState(true)}catch(e){}})}
 const isEq=it=>it.slot==='character'?(+S.equipped.character||0)===it.id:+S.equipped[it.slot]===it.id;
 const gbadge=it=>it.gender&&it.gender!=='any'?`<i class="gb ${it.gender}">${GICON[it.gender]}</i>`:'';
 const shopList=()=>{let l=items.filter(i=>i.slot===shopTab&&(shopMode==='shop'?i.active!==false&&(isAdmin||!/\[GM\]/.test(i.name||'')):has(i)));if(shopTab==='character')l=[DEFCARD,...l];
@@ -1116,7 +1122,7 @@ const cartBtn=i=>{
   if(isEq(i))return i.slot==='character'?'<button class="cart eq" disabled>✅</button>':`<button class="cart eq" data-un="${i.slot}" aria-label="ถอด">✅</button>`;
   return i.slot==='character'?`<button class="cart have" data-pick="${i.id}">ใช้</button>`:`<button class="cart have" data-eq="${i.id}">ใส่</button>`};
 function shopCard(i,curCh){const bad=i.slot!=='character'&&!fits(i,curCh);
-  return`<div class="sc ${i.id===sel?'on':''} ${bad?'dis':''} ${shopMode==='shop'&&has(i)?'own':''}" data-it="${i.id}"><div class="scimg">${gbadge(i)}<img src="${esc(i.image_url)}" alt="" decoding="async">${priceTag(i)}</div><div class="scn"><span class="nm">${esc(i.name)}</span>${cartBtn(i)}</div></div>`}
+  return`<div class="sc ${i.id===sel?'on':''} ${bad?'dis':''} ${shopMode==='shop'&&has(i)?'own':''}" data-it="${i.id}"><div class="scimg">${gbadge(i)}${canRm(i)?`<button class="rmv" data-rm="${i.id}" aria-label="ลบออกจากคลัง">🗑</button>`:''}<img src="${esc(i.image_url)}" alt="" decoding="async">${priceTag(i)}</div><div class="scn"><span class="nm">${esc(i.name)}</span>${cartBtn(i)}</div></div>`}
 /* ป๊อปอัปรายละเอียดไอเทม: กดการ์ดแล้วเด้งทันที (ใช้รูปที่โหลดไว้แล้ว) และลองสวมบนตัวละครด้านหลังให้เห็นเลย */
 let popId=null;
 const popCh=makeChar($('#popCh'));
@@ -1133,7 +1139,7 @@ function paintPop(){const pop=$('#pop');if(!pop)return;
   popLive=!(s.slot==='frame'||s.slot==='banner'||s.slot==='profile'||(s.slot==='character'&&s.id&&!CD[s.id]));
   $('#popImg').classList.toggle('live',popLive);syncPopChar();
   const im=$('#popImg img');if(im.getAttribute('src')!==s.image_url)im.src=s.image_url;
-  $('#popFt').innerHTML=`<div class="popact">${popActions(s)}</div>${priceTag(s)}`;pop.classList.add('on')}
+  $('#popFt').innerHTML=`<div class="popact">${popActions(s)}${rmBtn(s)}</div>${priceTag(s)}`;pop.classList.add('on')}
 function openPop(id){popId=id;selectItem(id);paintPop()}
 function closePop(){popId=null;paintPop();popLive=false}
 /* วาดร้านค้า: ครั้งแรกวาดทั้งแผ่น หลังจากนั้นอัปเดตเฉพาะส่วนที่เปลี่ยน (เร็ว ไม่กะพริบ ไม่โหลดรูปซ้ำ) */
@@ -1155,7 +1161,7 @@ async function reloadItems(){   /* เปิดร้านแล้วเช็
   try{const it=await fetchItems(),sg=x=>x.map(i=>[i.id,i.price,i.name,i.image_url,i.active,i.gender,i.sort,i.ox,i.oy,i.sc,i.z,i.anchor].join(':')).join('|');
     const extra=items.filter(i=>!it.some(n=>n.id===i.id)&&needId(i.id)),nx=[...it,...extra];
     if(sg(nx)!==sg(items)){items=nx;await ensureExtra();paintShopIfOpen()}}catch(e){}}
-function openShop(mode){shopMode=mode;sel=null;pv={};closePop();paintShop(true);reloadItems()}
+function openShop(mode){shopMode=mode;sel=null;pv={};closePop();paintShop(true);reloadItems();if(isAdmin&&mode!=='shop')loadRemoved().then(paintShopIfOpen).catch(function(){})}
 
 function selectItem(id){
   sel=id;const it=id===0?DEFCARD:items.find(i=>i.id===id);if(!it)return;
@@ -1185,8 +1191,9 @@ async function doGet(id,free){
   S.owned=[...S.owned,id];if(!free){S.crystals-=it.price;$('#cry').textContent=S.crystals.toLocaleString('en-US')}
   paintShop();toast(free?'รับแล้ว':'ซื้อสำเร็จ');
   enqueue(()=>free?claimItem(id):rpc('cg_buy',{p_item:id}))}
-function shopClick(e){const t=e.target.closest('[data-shopx],[data-tab],[data-px],[data-cart],[data-it],[data-eq],[data-un],[data-buy],[data-claim],[data-pick]');if(!t)return;const d=t.dataset;
-  if(d.shopx!==undefined)closeShop();
+function shopClick(e){const t=e.target.closest('[data-rm],[data-shopx],[data-tab],[data-px],[data-cart],[data-it],[data-eq],[data-un],[data-buy],[data-claim],[data-pick]');if(!t)return;const d=t.dataset;
+  if(d.rm)doRemove(+d.rm);
+  else if(d.shopx!==undefined)closeShop();
   else if(d.px!==undefined)closePop();
   else if(d.tab){closePop();shopTab=d.tab;sel=null;pv={};paintShop();$('#shopBody').scrollTop=0}
   else if(d.cart)openPop(+d.cart);
