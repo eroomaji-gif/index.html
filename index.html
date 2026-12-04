@@ -542,6 +542,7 @@ body{display:block!important}
 #app>*:not(#pet){display:none!important}
 #pet{display:block!important;position:absolute!important;left:var(--pad,0px)!important;top:var(--pad,0px)!important;transform:none!important}
 #gate,.toast{display:none!important}
+#lp{display:none!important}
 </style>`);
 const DEFAULT_GENDER='female';   // เพศของตัวละครหลักที่ฝังในโค้ด: 'female' หรือ 'male'
 const PET_BASE=88;               // ความกว้างตัวเล็กที่ขนาด 100% (px)
@@ -562,7 +563,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 const $=s=>document.querySelector(s),app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const SLOTS={character:'ตัวละคร',weapon:'อาวุธ',armor:'เกราะ',accessory:'ไอเทมเสริม',effect:'เอฟเฟกต์',frame:'กรอบโปรไฟล์',banner:'แบนเนอร์'};
+const SLOTS={character:'ตัวละคร',weapon:'อาวุธ',armor:'เกราะ',accessory:'ไอเทมเสริม',effect:'เอฟเฟกต์',profile:'รูปโปรไฟล์',frame:'กรอบโปรไฟล์',banner:'แบนเนอร์'};
 const ISLOTS=Object.keys(SLOTS).filter(k=>k!=='character');
 const ZDEF={weapon:7,armor:5,accessory:7,effect:8};
 let sb,T,U,isAdmin=false,busy=false,S={crystals:0,scale:100,locked:false,owned:[],equipped:{},claimed:[]},items=[],quests=[],pkgs=[],pv={},CFG={};
@@ -804,13 +805,13 @@ const lcUid=()=>{try{return jwt().sub||''}catch(e){return ''}};
 function lcSave(){try{
   if(tmpChar||!S||!S.equipped)return;
   const ch=charDef(S.equipped.character),list=[];
-  Object.keys(S.equipped).forEach(s=>{if(['frame','banner','character'].includes(s)||!SLOTS[s])return;const it=items.find(i=>i.id===+S.equipped[s]);if(it&&fits(it,ch))list.push(withFx(it))});
+  Object.keys(S.equipped).forEach(s=>{if(['frame','banner','profile','character'].includes(s)||!SLOTS[s])return;const it=items.find(i=>i.id===+S.equipped[s]);if(it&&fits(it,ch))list.push(withFx(it))});
   const sig=ch.key+'|'+list.map(i=>[i.fxk||'',i.id,i.image_url,i.ox,i.oy,i.sc,i.z,i.anchor].join(':')).join(',')+'|'+S.scale+'|'+S.locked;
   if(sig===lcSig)return;lcSig=sig;
   LC.set('last',{uid:lcUid(),def:ch===DEFAULT_DEF?{id:0}:ch,cd:CD[+S.equipped.character]||null,list,scale:S.scale,locked:S.locked,sig})}catch(e){}}
 (async()=>{try{
   const uid=lcUid(),c=await LC.get('last');
-  if(lcLoaded||!c||!c.def||!uid||c.uid!==uid)return;
+  if(lcLoaded||!c||!c.def||(!OVL&&(!uid||c.uid!==uid)))return;
   const d=c.def.id===0?DEFAULT_DEF:c.def,list=c.list||[];if(c.cd&&c.def.id)CD[c.def.id]=c.cd;
   S.scale=c.scale||S.scale;S.locked=!!c.locked;lcSig=c.sig||'';
   main.setChar(d);pet.setChar(d);main.setOutfit(list);pet.setOutfit(list);
@@ -933,7 +934,7 @@ function withFx(it){   /* ไอเทมเอฟเฟกต์เคลื่
   if(!d||d.type!=='fx'||!d.fx)return it;return{...it,fx:d.fx,fxk:'f'+(d.rev||it.fxk||'')}}
 function outfitData(withPv){
   const e=eff(withPv),ch=charDef(e.character),list=[];
-  Object.keys(e).forEach(s=>{if(['frame','banner','character'].includes(s)||!SLOTS[s])return;const it=byId(+e[s]);if(it&&fits(it,ch))list.push(withFx(it))});
+  Object.keys(e).forEach(s=>{if(['frame','banner','profile','character'].includes(s)||!SLOTS[s])return;const it=byId(+e[s]);if(it&&fits(it,ch))list.push(withFx(it))});
   return{ch,list}}
 var popLive=false;   /* ป๊อปอัปกำลังโชว์ตัวละครที่เล่นได้ */
 function syncPopChar(){if(!popLive)return;const o=outfitData(true);popCh.setChar(o.ch);popCh.setOutfit(o.list)}
@@ -955,12 +956,12 @@ function who(){ /* ชื่อ/ไอคอนที่ผู้เล่นต
 function avHTML(w){const u=/^(https?:|data:)/.test(w.av);
   return `<span${u||!w.av?'':' style="font-size:22px"'}>${esc(u||!w.av?w.nm.charAt(0).toUpperCase():w.av)}</span>`+(u?`<img src="${esc(w.av)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`:'')}
 function profile(){
-  const e=eff(),fr=byId(+e.frame),bn=byId(+e.banner),w=who();
-  const psg=[fr&&fr.image_url,bn&&bn.image_url,w.nm,w.av].join('|');if(psg===profile.s)return;profile.s=psg;
+  const e=eff(),fr=byId(+e.frame),bn=byId(+e.banner),pf=byId(+e.profile),w=who();
+  const psg=[fr&&fr.image_url,bn&&bn.image_url,pf&&pf.image_url,w.nm,w.av].join('|');if(psg===profile.s)return;profile.s=psg;
   $('#uname').textContent=w.nm;
-  const ava=$('#ava');
-  if(ava.dataset.s!==w.av||ava.dataset.n!==w.nm){ava.dataset.s=w.av;ava.dataset.n=w.nm;
-    ava.innerHTML=avHTML(w)}
+  const ava=$('#ava'),as=w.av+'|'+w.nm+'|'+(pf?pf.image_url:'');
+  if(ava.dataset.s!==as){ava.dataset.s=as;
+    ava.innerHTML=pf?uiMedia(pf.image_url):avHTML(w)}
   document.querySelectorAll('.frm').forEach(x=>x.remove());if(fr)$('.avw').insertAdjacentHTML('beforeend',`<img class="frm" src="${esc(fr.image_url)}" alt="">`);
   $('#prof').style.backgroundImage=bn?`linear-gradient(90deg,rgba(43,45,79,.1),rgba(43,45,79,.75)),url("${bn.image_url.replace(/"/g,'%22')}")`:''}
 
@@ -1080,7 +1081,7 @@ function paintPop(){const pop=$('#pop');if(!pop)return;
   if(!s){popId=null;pop.classList.remove('on');return}
   $('#popName').textContent=s.name;
   /* ตัวละคร/ชุด/อาวุธ ฯลฯ → โชว์ตัวละครจริงให้ลองแตะลากได้ · กรอบโปรไฟล์/แบนเนอร์ → โชว์รูป · ตัวละครที่ยังโหลดไม่เสร็จ → รูปปกไปก่อน */
-  popLive=!(s.slot==='frame'||s.slot==='banner'||(s.slot==='character'&&s.id&&!CD[s.id]));
+  popLive=!(s.slot==='frame'||s.slot==='banner'||s.slot==='profile'||(s.slot==='character'&&s.id&&!CD[s.id]));
   $('#popImg').classList.toggle('live',popLive);syncPopChar();
   const im=$('#popImg img');if(im.getAttribute('src')!==s.image_url)im.src=s.image_url;
   $('#popFt').innerHTML=`<div class="popact">${popActions(s)}</div>${priceTag(s)}`;pop.classList.add('on')}
@@ -1255,7 +1256,7 @@ async function softDelete(id){
   if(r.error)throw new Error(r.error.message)}
 async function drawAdmin(){
   const st=sheetEl.scrollTop,sig=admTab+':'+((edit&&edit.id)||0)+':'+((qEdit&&qEdit.id)||0);
-  const tabs=[['items','ไอเทม'],['ch','ตัวละคร'],['pk','แพ็กคริสตัล'],['qs','เควส'],['ord','ออเดอร์'],['nm','ชื่อ/บัตร']];
+  const tabs=[['items','ไอเทม'],['ch','ตัวละคร'],['pk','แพ็กคริสตัล'],['qs','เควส'],['ord','ออเดอร์'],['nm','ชื่อ/บัตร'],['ui','รูป/วิดีโอ']];
   let body='';
   if(admTab==='items'){
     const all=await AC('items',()=>adminItems(false));
@@ -1342,6 +1343,11 @@ async function drawAdmin(){
     <select class="fld" id="q_k"><option value="daily">รายวัน (เช็กอิน)</option><option value="once">ครั้งเดียว</option><option value="code">ใส่รหัสกิจกรรม</option></select>
     <input class="fld" id="q_c" placeholder="รหัสกิจกรรม (เฉพาะแบบรหัส)"><input class="fld" id="q_r" type="number" min="0" placeholder="รางวัล (คริสตัล)"><div class="bar"><button class="btn" data-save-q>เพิ่มเควส</button></div></div>`+
     old.map(q=>`<div class="row"><div class="tx"><b>${esc(q.title)}</b><small>${q.kind} · +${q.reward} 💎 ${codes[q.id]?'· รหัส: '+esc(codes[q.id]):''} ${q.active?'':'(ปิด)'}</small></div><button class="btn gh" data-tog-q="${q.id}:${q.active}">${q.active?'ปิด':'เปิด'}</button><button class="btn red" data-del-q="${q.id}">ลบ</button></div>`).join('')+`</details>`}
+  else if(admTab==='ui'){
+    await uiLoad();
+    body=`<p class="mut">เลือกรูปหรือวิดีโอเพื่อแทนที่ได้ทันที · วิดีโอเล่นวนซ้ำอัตโนมัติ (ไม่มีเสียง) · ไฟล์ไม่เกิน 50MB · กด “คืนค่า” เพื่อกลับไปแบบเดิม</p>`+UIS.map(x=>{const u=UI[x[0]]||'';
+      return`<div class="row"><div class="uip">${u?uiMedia(u):`<span>${x[2]||'🖼️'}</span>`}</div><div class="tx"><b>${esc(x[1])}</b><small>${u?(isVid(u)?'วิดีโอ (วนซ้ำ)':'รูปภาพ'):'ค่าเริ่มต้น'}</small></div>
+      <label class="btn gh" style="margin:0">เลือกไฟล์<input type="file" hidden accept="image/*,video/*" data-uifile="${x[0]}"></label>${u?`<button class="btn red" data-uirst="${x[0]}">คืนค่า</button>`:''}</div>`}).join('')+`<p class="mut">รูปโปรไฟล์/กรอบ/แบนเนอร์ที่แจกหรือขายในร้าน เพิ่มได้ที่แท็บ “ไอเทม” โดยเลือกหมวดให้ตรง</p>`}
   else if(admTab==='nm'){
     body=`<div class="row" style="flex-direction:column;align-items:stretch"><b>🎫 แจกบัตรเปลี่ยนชื่อ</b>
     <small class="mut">ใส่ UID 8 หลักของผู้เล่น (เห็นในการ์ดหน้าล็อกอิน) และจำนวนใบ · ใส่ค่าติดลบเพื่อหักคืน</small>
@@ -1555,7 +1561,9 @@ function lpMsg(m,err){const t=$('#lpToast');t.textContent=m;t.classList.toggle('
 const POPUP=(()=>{try{return!!window.opener&&window.opener!==window&&Date.now()-(+localStorage.getItem(POP_KEY)||0)<600000&&/[?&](code|error)=|access_token=/.test(location.search+location.hash)}catch(e){return false}})();
 
 /* พื้นหลัง: วิดีโอที่แอดมินอัปโหลด (ตาราง app_settings) → ถ้าไม่มี/เล่นไม่ได้ใช้ค่าเริ่มต้น → แอนิเมชันสำรอง */
-function lpSetVideo(u){const v=$('#lpVideo');v.classList.remove('off');v.src=u;v.play().catch(()=>{})}
+function lpSetVideo(u){const v=$('#lpVideo');let im=$('#lpImg');
+  if(isVid(u)){if(im)im.remove();v.classList.remove('off');v.src=u;v.play().catch(()=>{})}
+  else{v.classList.add('off');if(!im){im=document.createElement('img');im.id='lpImg';im.alt='';im.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover';v.parentNode.appendChild(im)}im.src=u}}
 async function lpLoadVideo(){let u=DEF_VIDEO;try{const r=await sb.from('app_settings').select('value').eq('key','login_bg_video').maybeSingle();if(r.data&&r.data.value)u=r.data.value}catch(e){}lpSetVideo(u)}
 $('#lpVideo').addEventListener('error',e=>e.target.classList.add('off'));
 $('#lpMute').onclick=()=>{const v=$('#lpVideo');v.muted=!v.muted;$('#lpMute').textContent=v.muted?'🔇':'🔊';if(!v.muted)v.play().catch(()=>{})};
@@ -1616,7 +1624,7 @@ function lpNameStart(done){
     catch(e){msg.textContent=e.message||'ตั้งชื่อไม่สำเร็จ'}
     finally{ok.disabled=false}};
   if(!inp.value)dice()}
-$('#lpOut').onclick=async()=>{try{await sb.auth.signOut()}catch(e){}location.reload()};
+$('#lpOut').onclick=async()=>{try{await LC.set('last',null)}catch(e){}try{await sb.auth.signOut()}catch(e){}location.reload()};
 $('#lpOut2').onclick=$('#lpOut').onclick;
 
 /* อัปโหลดวิดีโอพื้นหลัง — เฉพาะแอดมิน (Supabase ก็บังคับสิทธิ์ซ้ำฝั่งเซิร์ฟเวอร์) */
@@ -1639,6 +1647,65 @@ async function enterGame(){
   let tk=0;setInterval(()=>{if(document.hidden||sheetEl.classList.contains('on')||shopOn()||Q.n||prefT)return;(++tk%10===0?load():refreshState()).catch(()=>{})},30000)}
 $('#lpEnter').onclick=enterGame;
 
+/* ===== แผงเปลี่ยนรูป/วิดีโอ (แอดมิน): ค่าเก็บในตาราง app_settings คีย์ ui_xxx · ภาพนิ่งแสดงเป็นรูป วิดีโอเล่นวนซ้ำ ===== */
+const UIS=[['login','พื้นหลังหน้าล็อกอิน','🌌'],['lobby','พื้นหลังล็อบบี้','🏞️'],['gem','ไอคอนคริสตัล 💎','💎'],
+  ['quest','ไอคอนภารกิจ','📋'],['shop','ไอคอนร้านค้า','🛍️'],['bag','ไอคอนคลังของ','🎒'],['adm','ไอคอนควบคุม','🛠️'],
+  ['home','เมนูล่าง: หน้าหลัก','🏠'],['team','เมนูล่าง: ทีม','👥'],['act','ไอคอนกิจกรรม','📅'],['set','ไอคอนตั้งค่า','⚙️']];
+const UIE={'📋':'quest','🛍':'shop','🎒':'bag','🛠':'adm','🏠':'home','👥':'team','📅':'act','⚙':'set'};   /* อีโมจิ (ไม่รวม FE0F) → คีย์ */
+const uiK=k=>k==='login'?'login_bg_video':'ui_'+k,nf=t=>String(t).replace(/\uFE0F/g,'');
+let UI={};try{UI=JSON.parse(localStorage.getItem('ui_cache')||'{}')||{}}catch(e){}
+function isVid(u){return /\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/i.test(u||'')}
+function uiMedia(u,c){return isVid(u)?`<video class="${c||''}" src="${esc(u)}" autoplay loop muted playsinline preload="auto"></video>`:`<img class="${c||''}" src="${esc(u)}" alt="" draggable="false">`}
+document.head.insertAdjacentHTML('beforeend',`<style>
+#uiBg{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+#uiBg img,#uiBg video{width:100%;height:100%;object-fit:cover;display:block}
+.app.ubg .dome,.app.ubg .floor{display:none}
+.uim{display:inline-block;width:1.3em;height:1.3em;vertical-align:-.25em;line-height:0}
+.uim img,.uim video,.gem img,.gem video{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
+.gem.ugem{background:none;clip-path:none}
+.ava video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.uip{flex:none;width:44px;height:44px;border-radius:8px;background:var(--panel);display:grid;place-items:center;overflow:hidden;font-size:24px}
+.uip img,.uip video{width:100%;height:100%;object-fit:contain}
+</style>`);
+function uiApply(){
+  const ap=$('#app');let bg=$('#uiBg');
+  if(UI.lobby){if(!bg){bg=document.createElement('div');bg.id='uiBg';ap.insertBefore(bg,ap.firstChild)}
+    if(bg.dataset.u!==UI.lobby){bg.dataset.u=UI.lobby;bg.innerHTML=uiMedia(UI.lobby)}ap.classList.add('ubg')}
+  else{if(bg)bg.remove();ap.classList.remove('ubg')}
+  document.querySelectorAll('.gem').forEach(g=>{
+    if(UI.gem){if(g.dataset.u!==UI.gem){g.dataset.u=UI.gem;g.innerHTML=uiMedia(UI.gem);g.classList.add('ugem')}}
+    else if(g.dataset.u){delete g.dataset.u;g.innerHTML='';g.classList.remove('ugem')}});
+  document.querySelectorAll('.uim').forEach(x=>{const k=UIE[x.dataset.e];
+    if(!k||!UI[k])x.replaceWith(document.createTextNode(x.dataset.e));
+    else if(x.dataset.u!==UI[k]){x.dataset.u=UI[k];x.innerHTML=uiMedia(UI[k])}});
+  document.querySelectorAll('.sb>span,.nav>button>span,#sheet h2,#shopLbl').forEach(el=>{
+    const t=[...el.childNodes].find(n=>n.nodeType===3&&n.nodeValue.trim());if(!t)return;
+    const v=nf(t.nodeValue).replace(/^\s+/,'');
+    for(const e in UIE){if(UI[UIE[e]]&&v.startsWith(e)){const sp=document.createElement('span');sp.className='uim';sp.dataset.e=e;sp.dataset.u=UI[UIE[e]];sp.innerHTML=uiMedia(UI[UIE[e]]);
+      el.insertBefore(sp,t);t.nodeValue=v.slice(e.length);break}}})}
+const _os=openSheet;openSheet=function(h){_os(h);uiApply()};
+const _ps=paintShop;paintShop=function(f){_ps(f);uiApply()};
+async function uiLoad(){try{const r=await sb.from('app_settings').select('key,value').in('key',UIS.map(x=>uiK(x[0])));
+  if(r.error)return;const n={};(r.data||[]).forEach(o=>{const k=UIS.find(x=>uiK(x[0])===o.key);if(k&&o.value)n[k[0]]=String(o.value)});
+  UI=n;try{localStorage.setItem('ui_cache',JSON.stringify(n))}catch(e){}uiApply()}catch(e){}}
+async function uiUpload(k,f){
+  if(!/^(image|video)\//.test(f.type))throw new Error('เลือกไฟล์ภาพหรือวิดีโอเท่านั้น');
+  if(f.size>50*1048576)throw new Error('ไฟล์ใหญ่เกิน 50MB');
+  toast('กำลังอัปโหลด...');
+  const MX={'video/mp4':'mp4','video/webm':'webm','video/quicktime':'mov','image/png':'png','image/jpeg':'jpg','image/webp':'webp','image/gif':'gif'};
+  let ext=((f.name||'').split('.').pop()||'').toLowerCase().replace(/[^a-z0-9]/g,'');if(!/^(mp4|webm|mov|m4v|ogv|png|jpe?g|webp|gif|avif|svg)$/.test(ext))ext=MX[f.type]||(f.type.startsWith('video')?'mp4':'png');
+  const path='ui_'+k+'_'+Date.now()+'.'+ext;
+  const up=await sb.storage.from('login-bg').upload(path,f,{contentType:f.type,cacheControl:'31536000'});if(up.error)throw new Error('อัปโหลดไม่สำเร็จ: '+up.error.message);
+  const url=sb.storage.from('login-bg').getPublicUrl(path).data.publicUrl;
+  const sv=await sb.from('app_settings').upsert({key:uiK(k),value:url,updated_at:new Date().toISOString()});if(sv.error)throw new Error(sv.error.message);
+  if(k==='login')lpSetVideo(url);UI[k]=url;try{localStorage.setItem('ui_cache',JSON.stringify(UI))}catch(e){}uiApply();toast('เปลี่ยนแล้ว')}
+async function uiReset(k){const r=await sb.from('app_settings').delete().eq('key',uiK(k));if(r.error)throw new Error(r.error.message);
+  if(k==='login')lpSetVideo(DEF_VIDEO);delete UI[k];try{localStorage.setItem('ui_cache',JSON.stringify(UI))}catch(e){}uiApply();toast('คืนค่าเดิมแล้ว')}
+sheetEl.addEventListener('change',e=>{const i=e.target.closest&&e.target.closest('[data-uifile]');if(!i||!isAdmin)return;const f=i.files[0];i.value='';
+  if(f)guard(async()=>{await uiUpload(i.dataset.uifile,f);drawAdmin()})});
+sheetEl.addEventListener('click',e=>{const b=e.target.closest('[data-uirst]');if(!b||!isAdmin)return;guard(async()=>{await uiReset(b.dataset.uirst);drawAdmin()})});
+if(!OVL)uiApply();
+
 (async function boot(){
   app.classList.add('hidden');
   sb=supabase.createClient(SUPABASE_URL,ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce',storageKey:'lobby-auth'}});
@@ -1650,7 +1717,7 @@ $('#lpEnter').onclick=enterGame;
     try{localStorage.removeItem(POP_KEY)}catch(e){}
     try{window.opener.postMessage({type:'lobby-auth',access_token:s&&s.access_token,refresh_token:s&&s.refresh_token,error:s?null:(err||'no session')},location.origin)}catch(e){}
     setTimeout(()=>window.close(),250);return}
-  lpLoadVideo();
+  if(!OVL){lpLoadVideo();uiLoad()}
   if(err)lpMsg('เข้าสู่ระบบไม่สำเร็จ: '+err,1);
   let s=null;try{s=(await sb.auth.getSession()).data.session}catch(e){}
   if(s){await lpSession(s);if(OVL)await enterGame()}})();
