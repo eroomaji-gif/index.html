@@ -75,7 +75,8 @@ button,.it,.sb,.cta,.btn,.nav button,.tabs button,.x{touch-action:manipulation;-
 .it .fr{color:#16a34a;font-weight:700}
 /* ===== วงล้อคำสั่ง ===== */
 #wheel{position:absolute;z-index:10;pointer-events:none;display:none}
-#wheel.on{display:block;animation:wpop .22s ease-out}
+#wheel.on{display:block;animation:wfade .18s ease-out}
+@keyframes wfade{from{opacity:0}}
 @keyframes wpop{from{opacity:0;transform:scale(.6)}}
 #wheel svg{width:100%;height:100%;overflow:visible}
 #wheel .hit{pointer-events:auto;cursor:pointer}
@@ -99,9 +100,9 @@ button,.it,.sb,.cta,.btn,.nav button,.tabs button,.x{touch-action:manipulation;-
 .scn .nm{flex:1;min-width:0;padding:6px;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cart{flex:none;min-width:38px;padding:0 6px;border:0;border-left:2px solid var(--ink);background:var(--gold);font:inherit;font-size:15px;font-weight:700;color:var(--ink)}
 .cart.have{background:var(--sky);color:#fff;font-size:12px}.cart.eq{background:#bde7c8}.cart[disabled]{opacity:.8}
-.pop{position:absolute;inset:0;z-index:50;display:none;align-items:center;justify-content:center;background:rgba(20,20,40,.5)}
+.pop{position:absolute;inset:0;z-index:50;display:none;align-items:center;justify-content:center;background:rgba(20,20,40,.3)}
 .pop.on{display:flex}.pop.on .popbox{animation:wpop .18s ease-out}
-.popbox{width:84%;max-width:340px;background:#fff;border:2px solid var(--ink);border-radius:20px;box-shadow:0 6px 0 var(--ink2);padding:12px}
+.popbox{width:80%;max-width:320px;background:#fff;border:2px solid var(--ink);border-radius:20px;box-shadow:0 6px 0 var(--ink2);padding:12px}
 .pophd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 .pophd b{font-size:16px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .px{flex:none;border:0;width:32px;height:32px;border-radius:50%;background:var(--red);color:#fff;font-size:14px}
@@ -112,6 +113,20 @@ button,.it,.sb,.cta,.btn,.nav button,.tabs button,.x{touch-action:manipulation;-
 .popft .pr{position:static;font-size:15px;padding:5px 12px;border-radius:12px}
 .setcard{background:#fff;border-radius:14px;padding:12px;margin-bottom:10px}.setcard b{font-size:14px}
 .setcard .sizebar{position:static;left:auto;right:auto;bottom:auto;margin-top:8px}
+/* ===== ร้านค้า = หน้าต่างลอย (ไม่ใช่แผ่นโผล่จากด้านล่าง): ปุ่มเลือกหมวดอยู่เหนือหน้าต่าง ===== */
+.shopWin{position:absolute;left:88px;right:14px;top:calc(108px + env(safe-area-inset-top,0px));bottom:calc(192px + env(safe-area-inset-bottom,0px));z-index:41;display:none;flex-direction:column;gap:12px}
+.shopWin.on{display:flex;animation:wfade .18s ease-out}
+.shopTabs{flex:none;display:flex;gap:6px;overflow-x:auto;padding:2px 2px 4px;scrollbar-width:none;touch-action:pan-x}
+.shopTabs::-webkit-scrollbar{display:none}
+.shopTabs button{flex:none;border:2px solid var(--ink);background:var(--panel);border-radius:10px;padding:5px 11px;font:inherit;font-size:12px;font-weight:500;color:var(--ink);box-shadow:0 2px 0 var(--ink)}
+.shopTabs button.on{background:var(--ink);color:#fff}
+.shopBox{position:relative;flex:1;min-height:0;border:3px solid var(--ink);border-radius:14px;background:rgba(236,234,243,.62);box-shadow:0 4px 0 rgba(43,45,79,.5)}
+.shopLbl{position:absolute;left:10px;top:-13px;z-index:2;background:var(--ink);color:#fff;font-size:12px;font-weight:700;border-radius:9px;padding:2px 10px}
+.shopX{position:absolute;right:-8px;top:-12px;z-index:2;width:30px;height:30px;border-radius:50%;border:2px solid var(--ink);background:var(--red);color:#fff;font-size:13px}
+.shopBody{position:absolute;inset:0;overflow-y:auto;padding:16px 8px 10px;touch-action:pan-y;-webkit-overflow-scrolling:touch;border-radius:11px}
+.shopBody .grid{gap:6px}
+.shopBody .sc{background:rgba(255,255,255,.88)}
+.shopBody .scn .nm{padding:5px 4px;font-size:11px}
 </style>
 </head>
 <body>
@@ -135,6 +150,7 @@ button,.it,.sb,.cta,.btn,.nav button,.tabs button,.x{touch-action:manipulation;-
   <footer class="nav"><button class="act"><span>🏠</span>หน้าหลัก</button><button data-t="ทีม"><span>👥</span>ทีม</button><button data-t="กิจกรรม"><span>📅</span>กิจกรรม</button><button id="bSet"><span>⚙️</span>ตั้งค่า</button></footer>
   <div id="wheel"></div>
   <div class="veil" id="veil"></div><div class="sheet" id="sheet"></div>
+  <div class="shopWin" id="shopWin"><div class="shopTabs" id="shopTabs"></div><div class="shopBox"><span class="shopLbl" id="shopLbl"></span><button class="shopX" data-shopx aria-label="ปิด">✕</button><div class="shopBody" id="shopBody"><div class="grid" id="shopGrid"></div></div></div></div>
   <div class="pop" id="pop"><div class="popbox"><div class="pophd"><b id="popName"></b><button class="px" data-px aria-label="ปิด">✕</button></div><div class="popimg" id="popImg"><img alt=""></div><div class="popft" id="popFt"></div></div></div>
   <div class="toast" id="toast"></div>
 </main>
@@ -427,7 +443,9 @@ let tmp=null,tmpChar=null,tmpN=0,out=false,prev=false,prevT;
 function toast(m,err){const e=$('#toast');e.textContent=m;e.classList.toggle('err',!!err);e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2600)}
 document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>toast(b.dataset.t+' (ยังไม่เปิดใช้)'));
 const veil=$('#veil'),sheetEl=$('#sheet');
-function openSheet(h){parkSize();sheetEl.dataset.v='';sheetEl.innerHTML=h;sheetEl.classList.add('on');veil.classList.add('on')}
+function shopOn(){const w=document.getElementById('shopWin');return !!w&&w.classList.contains('on')}
+function closeShop(){const w=document.getElementById('shopWin');if(!w||!w.classList.contains('on'))return;w.classList.remove('on');closePop();pv={};outfit()}
+function openSheet(h){closeShop();parkSize();sheetEl.dataset.v='';sheetEl.innerHTML=h;sheetEl.classList.add('on');veil.classList.add('on')}
 function closeSheet(){closePop();parkSize();sheetEl.dataset.v='';sheetEl.classList.remove('on');veil.classList.remove('on');pv={};tmp=null;tmpChar=null;outfit()}
 veil.onclick=closeSheet;
 sheetEl.addEventListener('click',e=>{if(e.target.closest('[data-x]'))closeSheet()});
@@ -891,16 +909,18 @@ function openPop(id){popId=id;selectItem(id);paintPop()}
 function closePop(){popId=null;paintPop()}
 /* วาดร้านค้า: ครั้งแรกวาดทั้งแผ่น หลังจากนั้นอัปเดตเฉพาะส่วนที่เปลี่ยน (เร็ว ไม่กะพริบ ไม่โหลดรูปซ้ำ) */
 function paintShop(full){
-  const curCh=charDef(S.equipped.character),list=shopList();
+  const curCh=charDef(S.equipped.character),list=shopList(),w=document.getElementById('shopWin');
   const tabs=Object.keys(SLOTS).map(k=>`<button class="${k===shopTab?'on':''}" data-tab="${k}">${SLOTS[k]}</button>`).join('');
   const grid=list.map(i=>shopCard(i,curCh)).join('')||'<p class="mut" style="grid-column:1/-1">ยังไม่มีในหมวดนี้</p>';
-  if(!full&&sheetEl.dataset.v==='shop'&&$('#shopGrid')){$('#shopTabs').innerHTML=tabs;$('#shopGrid').innerHTML=grid}
-  else{openSheet(`<h2>${shopMode==='shop'?'🛍️ ร้านค้า':'🎒 คลังของฉัน'}<button class="x" data-x>✕</button></h2>
-  <div class="tabs" id="shopTabs">${tabs}</div><div class="grid" id="shopGrid">${grid}</div>`);sheetEl.dataset.v='shop'}
+  if(full||!w.classList.contains('on')){
+    if(sheetEl.classList.contains('on'))closeSheet();
+    $('#shopLbl').textContent=shopMode==='shop'?'🛍️ ร้านค้า':'🎒 คลังของฉัน';
+    w.classList.add('on');if(full)$('#shopBody').scrollTop=0}
+  $('#shopTabs').innerHTML=tabs;$('#shopGrid').innerHTML=grid;
   paintPop();outfit()}
-const paintShopIfOpen=()=>{if(sheetEl.dataset.v==='shop')paintShop()};
-function markSel(){sheetEl.querySelectorAll('#shopGrid .sc.on').forEach(x=>x.classList.remove('on'));
-  const b=sheetEl.querySelector(`#shopGrid [data-it="${sel}"]`);if(b)b.classList.add('on')}
+const paintShopIfOpen=()=>{if(shopOn())paintShop()};
+function markSel(){const sw=document.getElementById('shopWin');sw.querySelectorAll('#shopGrid .sc.on').forEach(x=>x.classList.remove('on'));
+  const b=sw.querySelector(`#shopGrid [data-it="${sel}"]`);if(b)b.classList.add('on')}
 async function reloadItems(){   /* เปิดร้านแล้วเช็กรายการใหม่เบื้องหลัง ถ้าแอดมินแก้ไขจะอัปเดตให้เอง */
   if(Date.now()-itemsAt<15000)return;itemsAt=Date.now();
   try{const it=await fetchItems(),sg=x=>x.map(i=>[i.id,i.price,i.name,i.image_url,i.active,i.gender,i.sort,i.ox,i.oy,i.sc,i.z,i.anchor].join(':')).join('|');
@@ -935,9 +955,10 @@ async function doGet(id,free){
   S.owned=[...S.owned,id];if(!free){S.crystals-=it.price;$('#cry').textContent=S.crystals.toLocaleString('en-US')}
   paintShop();toast(free?'รับแล้ว':'ซื้อสำเร็จ');
   enqueue(()=>free?claimItem(id):rpc('cg_buy',{p_item:id}))}
-function shopClick(e){const t=e.target.closest('[data-tab],[data-px],[data-cart],[data-it],[data-eq],[data-un],[data-buy],[data-claim],[data-pick]');if(!t)return;const d=t.dataset;
-  if(d.px!==undefined)closePop();
-  else if(d.tab){closePop();shopTab=d.tab;sel=null;pv={};paintShop();sheetEl.scrollTop=0}
+function shopClick(e){const t=e.target.closest('[data-shopx],[data-tab],[data-px],[data-cart],[data-it],[data-eq],[data-un],[data-buy],[data-claim],[data-pick]');if(!t)return;const d=t.dataset;
+  if(d.shopx!==undefined)closeShop();
+  else if(d.px!==undefined)closePop();
+  else if(d.tab){closePop();shopTab=d.tab;sel=null;pv={};paintShop();$('#shopBody').scrollTop=0}
   else if(d.cart)openPop(+d.cart);
   else if(d.it)openPop(+d.it);
   else if(d.eq)doEquip(+d.eq);
@@ -946,6 +967,7 @@ function shopClick(e){const t=e.target.closest('[data-tab],[data-px],[data-cart]
   else if(d.buy)doGet(+d.buy,false);
   else if(d.claim)doGet(+d.claim,true)}
 sheetEl.addEventListener('click',shopClick);
+$('#shopWin').addEventListener('click',shopClick);
 $('#pop').addEventListener('click',e=>{if(e.target.id==='pop')return closePop();shopClick(e)});
 $('#bS').onclick=()=>openShop('shop');$('#bC').onclick=()=>openShop('closet');
 {const b=document.createElement('button');b.className='sb';b.id='bCh';b.innerHTML='<span>🧑</span>ตัวละคร';$('.side').insertBefore(b,$('#bS'));
@@ -1241,7 +1263,7 @@ function getToken(){const t=new URLSearchParams(location.hash.replace(/^#/,'')).
   const{data,error}=await sb.auth.getUser(T);if(error||!data.user)return gate('เซสชันหมดอายุ กรุณากลับไปเว็บหลักแล้วกดเข้าหน้านี้ใหม่');
   U=data.user;profile();
   try{const a=await sb.rpc('is_rental_admin');isAdmin=a.data===true;$('#bA').classList.toggle('hidden',!isAdmin);await load();if(OVL)ovlStart();else if(nativeOn()&&window.Android.isOverlayOn&&window.Android.isOverlayOn())setOut(true,true)}catch(e){toast(e.message,1)}
-  let tk=0;setInterval(()=>{if(document.hidden||sheetEl.classList.contains('on')||Q.n||prefT)return;(++tk%10===0?load():refreshState()).catch(()=>{})},30000)})();
+  let tk=0;setInterval(()=>{if(document.hidden||sheetEl.classList.contains('on')||shopOn()||Q.n||prefT)return;(++tk%10===0?load():refreshState()).catch(()=>{})},30000)})();
 
 </script>
 <script>
@@ -1274,6 +1296,13 @@ const P=(a,r)=>Pn(a,r).map(v=>v.toFixed(1)).join(' ');
 const arc=(a0,a1,r0,r1)=>`M${P(a0,r1)}A${r1} ${r1} 0 0 1 ${P(a1,r1)}L${P(a1,r0)}A${r0} ${r0} 0 0 0 ${P(a0,r0)}Z`;
 const BARS=[['HP','hp','#e0405a'],['Status','status','#e6b84a'],['เกราะ','armor','#5fbf6a'],['พลัง','mana','#3ec6e0']];
 const cover=()=>{const id=+S.equipped.character||0,it=id&&items.find(i=>i.id===id);return it?it.image_url:DEFCARD.image_url};
+/* ย่อรูปปกเป็นภาพเล็กก่อนใส่ในวงล้อ: เดิมใส่รูปเต็มขนาดใน SVG แล้ววาดซ้ำทุกเฟรม ทำให้จอเป็นเม็ด/ฉีกบนมือถือ */
+const TH=new Map();
+function thumbOf(u){if(TH.has(u))return TH.get(u);if(!u||u.startsWith('data:')){TH.set(u,u);return u}
+  TH.set(u,'');const im=new Image(),put=r=>{TH.set(u,r);const e=document.getElementById('wcov');if(e&&e.dataset.u===u)e.setAttribute('href',r)};
+  im.crossOrigin='anonymous';im.decoding='async';
+  im.onload=()=>{let r=u;try{const f=Math.min(1,128/Math.max(im.naturalWidth,im.naturalHeight,1)),cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(im.naturalWidth*f));cv.height=Math.max(1,Math.round(im.naturalHeight*f));cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);r=cv.toDataURL('image/webp',.8)}catch(e){}put(r)};
+  im.onerror=()=>put(u);im.src=u;return''}
 const title=()=>DATA.titles.filter(t=>DATA.stats.kills>=t[0]).pop()[1];
 const chr=()=>tgt===petEl?pet:main;
 function speak(t){if(tgt===petEl)return toast(t);say.textContent=t;say.classList.add('on');clearTimeout(speak.h);speak.h=setTimeout(()=>say.classList.remove('on'),1600)}
@@ -1282,7 +1311,7 @@ function innerSVG(){
   return `<circle class="hit" data-k="in" r="${R_IN}" fill="#fff" stroke="#2b2d4f" stroke-width="2.5"/>
   <path d="M-${R_IN} 0H${R_IN}M0 -${R_IN}V${R_IN}" stroke="#2b2d4f" stroke-width="2" pointer-events="none"/>
   <g pointer-events="none" font-family="Prompt,sans-serif" text-anchor="middle">
-   <image href="${cover().replace(/"/g,'%22')}" x="-70" y="-76" width="48" height="64" preserveAspectRatio="xMidYMid meet"/>
+   <image id="wcov" data-u="${esc(cover())}" href="${thumbOf(cover()).replace(/"/g,'%22')}" x="-70" y="-76" width="48" height="64" preserveAspectRatio="xMidYMid meet"/>
    <text x="46" y="-62" font-size="7" fill="#6d6f93">อาวุธที่ใช้</text><text id="iwI" x="46" y="-33" font-size="30">⚔️</text><text id="iwN" x="46" y="-14" font-size="9" font-weight="600">-</text>
    <text x="-38" y="18" font-size="8" font-weight="700" fill="#6d6f93">KILL MON</text><text id="ik" x="-38" y="44" font-size="24" font-weight="700">0</text><text id="it" x="-38" y="64" font-size="8.5" font-weight="600" fill="#5b57e8">-</text>
    ${BARS.map((b,i)=>{const y=14+i*16;return`<text x="10" y="${y}" font-size="6.5" text-anchor="start" fill="#6d6f93">${b[0]}</text><rect x="10" y="${y+2}" width="40" height="5" rx="2.5" fill="#e4e3ee"/><rect id="b_${b[1]}" x="10" y="${y+2}" width="0" height="5" rx="2.5" fill="${b[2]}"/>`}).join('')}
@@ -1303,14 +1332,20 @@ function layoutWheel(){
   Object.assign(wh.style,{width:2*ext+'px',height:2*ext+'px',left:cx-ext+'px',top:cy-ext+'px'})}
 function openWheel(t){
   tgt=t;isOpen=true;window.__wheelOpen=true;lockGrp=null;hotK=null;grp=null;
-  buildWheel();layoutWheel();wh.classList.remove('on');void wh.offsetWidth;wh.classList.add('on');
+  wDrawn=false;buildWheel();layoutWheel();wh.classList.remove('on');void wh.offsetWidth;wh.classList.add('on');
   lastT=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);wsLoad()}
 function closeWheel(){isOpen=false;window.__wheelOpen=false;wh.classList.remove('on');hotK=null;grp=null;lockGrp=null;cancelAnimationFrame(raf)}
 function loop(n){
   if(!isOpen)return;raf=requestAnimationFrame(loop);
   const dt=Math.min(.05,(n-lastT)/1000);lastT=n;drawWheel(dt);
   DATA.stats.mana=Math.min(100,DATA.stats.mana+2*dt)}
+let wDrawn=false,wSig='';
 function drawWheel(dt){
+  const sg=hotK+'|'+grp+'|'+DATA.stats.weapon;let mv=0;
+  for(let i=1;i<=8;i++)mv+=Math.abs(((hotK==='s'+i||grp==i)?1:0)-(G[i]||0));
+  for(const g in GROUPS)mv+=Math.abs((grp==g?1:0)-(V[g]||0));
+  if(wDrawn&&mv<.002&&sg===wSig)return;   /* นิ่งแล้ว ไม่ต้องวาด SVG ซ้ำทุกเฟรม */
+  wDrawn=true;wSig=sg;
   const k=Math.min(1,dt*14);
   for(let i=1;i<=8;i++){
     const hot=hotK==='s'+i||grp==i;G[i]=(G[i]||0)+((hot?1:0)-(G[i]||0))*k;
@@ -1382,7 +1417,7 @@ function pickWeapon(j){
 {let s=null;
  mb.addEventListener('pointerdown',e=>{s={x:e.clientX,y:e.clientY,m:0}});
  mb.addEventListener('pointermove',e=>{if(!s)return;s.m=Math.abs(e.clientX-s.x)+Math.abs(e.clientY-s.y);if(s.m>=8&&isOpen&&tgt===mb)closeWheel()});
- mb.addEventListener('pointerup',()=>{if(s&&s.m<8){if(isOpen&&tgt===mb)closeWheel();else if(!document.getElementById('sheet').classList.contains('on'))openWheel(mb)}s=null});
+ mb.addEventListener('pointerup',()=>{if(s&&s.m<8){if(isOpen&&tgt===mb)closeWheel();else if(!document.getElementById('sheet').classList.contains('on')&&!shopOn())openWheel(mb)}s=null});
  mb.addEventListener('pointercancel',()=>{s=null})}
 /* เปิดวงล้อ: ลากตัวเล็กสะบัดซ้าย-ขวา 3 ครั้งใน 1.5 วิ */
 {const PX=40,MS=1500;let D=null;
