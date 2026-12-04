@@ -7,7 +7,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 :root{--ink:#2b2d4f;--ink2:#464a7a;--mut:#6d6f93;--sky:#8f8cff;--sky2:#5b57e8;--panel:#eceaf3;--line:#d3d1e2;--gold:#e6b84a;--red:#e0405a}
-*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box;margin:0;caret-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{background:#1d1e33;display:flex;justify-content:center;font-family:"Prompt","Noto Sans Thai",system-ui,sans-serif;color:var(--ink)}
 .hidden{display:none!important}
@@ -131,6 +131,9 @@ button,.it,.sb,.cta,.btn,.nav button,.tabs button,.x{touch-action:manipulation;-
 .shopBody .grid{gap:6px}
 .shopBody .sc{background:rgba(255,255,255,.88)}
 .shopBody .scn .nm{padding:5px 4px;font-size:11px}
+/* ช่องพิมพ์จริงเท่านั้นที่เห็นเคอร์เซอร์และเลือก/คลุมข้อความได้ ส่วนอื่นห้ามคลุมดำ/ห้ามมีเคอร์เซอร์ */
+input,textarea,[contenteditable="true"]{caret-color:auto;-webkit-user-select:text;user-select:text}
+input[type=range],input[type=checkbox],input[type=radio],input[type=file],input[type=button]{caret-color:transparent;-webkit-user-select:none;user-select:none}
 </style>
 </head>
 <body>
@@ -802,16 +805,17 @@ async function ensureChars(ids,force){
     if(r.data&&r.data.char_data){CD[id]=r.data.char_data;chk[id]=Date.now()}else if(r.data&&!r.error){CD[id]={type:'none',rev:0};chk[id]=Date.now()}
   }catch(e){}}))}
 const byId=id=>(tmp&&tmp.id===id)?tmp:items.find(i=>i.id===id);
-function eff(){const e={...S.equipped,...pv};if(tmp)e[tmp.slot]=tmp.id;return e}
+function eff(withPv){const e={...S.equipped,...(withPv?pv:{})};   /* pv = ตัวอย่างในป๊อปอัปเท่านั้น ไม่แตะตัวละครหลัก */
+ if(tmp)e[tmp.slot]=tmp.id;return e}
 function withFx(it){   /* ไอเทมเอฟเฟกต์เคลื่อนไหว: แนบข้อมูลที่โหลดไว้ (ถ้ายังไม่โหลดจะแสดงเป็นรูปปกไปก่อน) */
   if(it.slot!=='effect')return it;const d=it.id===-1?it.fxd:CD[it.id];
   if(!d||d.type!=='fx'||!d.fx)return it;return{...it,fx:d.fx,fxk:'f'+(d.rev||it.fxk||'')}}
-function outfitData(){
-  const e=eff(),ch=charDef(e.character),list=[];
+function outfitData(withPv){
+  const e=eff(withPv),ch=charDef(e.character),list=[];
   Object.keys(e).forEach(s=>{if(['frame','banner','character'].includes(s)||!SLOTS[s])return;const it=byId(+e[s]);if(it&&fits(it,ch))list.push(withFx(it))});
   return{ch,list}}
 var popLive=false;   /* ป๊อปอัปกำลังโชว์ตัวละครที่เล่นได้ */
-function syncPopChar(){if(!popLive)return;const o=outfitData();popCh.setChar(o.ch);popCh.setOutfit(o.list)}
+function syncPopChar(){if(!popLive)return;const o=outfitData(true);popCh.setChar(o.ch);popCh.setOutfit(o.list)}
 function outfit(){
   const{ch,list}=outfitData();
   main.setChar(ch);pet.setChar(ch);main.setOutfit(list);pet.setOutfit(list);syncPopChar();
@@ -946,7 +950,7 @@ function openShop(mode){shopMode=mode;sel=null;pv={};closePop();paintShop(true);
 function selectItem(id){
   sel=id;const it=id===0?DEFCARD:items.find(i=>i.id===id);if(!it)return;
   if(it.slot==='character'){
-    if(it.id&&!CD[it.id]){pv={};markSel();outfit();ensureChars([it.id]).then(()=>{if(sel===it.id){pv={character:it.id};outfit()}});return}
+    if(it.id&&!CD[it.id]){pv={};markSel();outfit();ensureChars([it.id]).then(()=>{if(sel===it.id){pv={character:it.id};outfit();paintPop()}});return}
     pv={character:it.id}}
   else if(fits(it,charDef(S.equipped.character))){
     pv={[it.slot]:it.id};
