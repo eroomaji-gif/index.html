@@ -187,6 +187,9 @@ textarea.fld{min-height:96px;resize:vertical;font-family:ui-monospace,Menlo,Cons
 #lp .tools{position:absolute;top:max(14px,env(safe-area-inset-top));right:14px;z-index:3}
 #lp .tb{width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,.15);background:rgba(0,0,0,.4);color:#fff;font-size:15px;line-height:1;cursor:pointer;backdrop-filter:blur(8px)}
 #lp .card{position:relative;z-index:2;width:100%;max-width:310px;background:#fff;border-radius:24px;padding:22px;box-shadow:0 25px 60px -15px rgba(15,23,42,.35),0 4px 20px -2px rgba(15,23,42,.1);animation:lpIn .3s ease-out}
+#lp main.card,#lp .tools{transition:opacity .4s}
+#lp.lpwait main.card,#lp.lpwait .tools{opacity:0;pointer-events:none}
+#lp.lpwait::after{content:"";position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;border:4px solid rgba(255,255,255,.25);border-top-color:#fff;animation:lpSp 1s linear infinite;z-index:4}
 @keyframes lpIn{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}
 #lp .logo{width:48px;height:48px;margin:0 auto 10px;border-radius:16px;background:linear-gradient(135deg,#4f46e5,#2563eb,#38bdf8);display:flex;align-items:center;justify-content:center;color:#fff;font-size:22px;box-shadow:0 6px 16px rgba(79,70,229,.3)}
 #lp h1{font-size:18px;font-weight:700;text-align:center;color:#1e293b}
@@ -232,10 +235,11 @@ textarea.fld{min-height:96px;resize:vertical;font-family:ui-monospace,Menlo,Cons
 #lp .adm div{display:flex;gap:6px}
 #lp .adm button{flex:1;padding:7px 6px;border-radius:8px;border:1px solid #fcd34d;background:#fff;color:#92400e;font:inherit;font-size:11px;font-weight:500;cursor:pointer}
 </style>
-<div id="lp">
+<div id="lp" class="lpwait">
   <div class="bg">
     <canvas id="lpCanvas"></canvas>
-    <video id="lpVideo" autoplay muted loop playsinline></video>
+    <video id="lpVideo" autoplay muted loop playsinline preload="auto"></video>
+    <script>try{var _c=localStorage.getItem("lp_bg");if(_c&&/\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/i.test(_c))document.getElementById("lpVideo").src=_c}catch(e){}</script>
     <div class="shade"></div>
   </div>
   <div class="tools"><button class="tb" id="lpMute" aria-label="เปิด/ปิดเสียงวิดีโอ">🔇</button></div>
@@ -278,8 +282,8 @@ textarea.fld{min-height:96px;resize:vertical;font-family:ui-monospace,Menlo,Cons
       <button type="button" class="go" id="lpEnter">แตะเพื่อเข้าสู่เกม ➜</button>
       <button type="button" class="lnk" id="lpOut">สลับบัญชี</button>
       <div class="adm hidden" id="lpAdmin">
-        <small>🛠 แอดมิน — วิดีโอพื้นหลังหน้าล็อกอิน</small>
-        <div><button type="button" id="lpUp">🎬 อัปโหลดวิดีโอ</button><button type="button" id="lpRst">↺ ใช้ค่าเริ่มต้น</button></div>
+        <small>🛠 แอดมิน — รูป/วิดีโอพื้นหลังหน้าล็อกอิน</small>
+        <div><button type="button" id="lpUp">🎬 อัปโหลดรูป/วิดีโอ</button><button type="button" id="lpRst">↺ ใช้ค่าเริ่มต้น</button></div>
         <input type="file" id="lpFile" accept="image/*,video/*" class="hidden">
       </div>
     </section>
@@ -1561,9 +1565,15 @@ function lpMsg(m,err){const t=$('#lpToast');t.textContent=m;t.classList.toggle('
 const POPUP=(()=>{try{return!!window.opener&&window.opener!==window&&Date.now()-(+localStorage.getItem(POP_KEY)||0)<600000&&/[?&](code|error)=|access_token=/.test(location.search+location.hash)}catch(e){return false}})();
 
 /* พื้นหลัง: วิดีโอที่แอดมินอัปโหลด (ตาราง app_settings) → ถ้าไม่มี/เล่นไม่ได้ใช้ค่าเริ่มต้น → แอนิเมชันสำรอง */
+function lpBgOk(){LP.classList.remove('lpwait')}
+setTimeout(lpBgOk,6000);   /* กันค้าง: ถ้าโหลดไม่ทันใน 6 วิ ก็เปิดหน้าตามปกติ */
+{const v=$('#lpVideo');['loadeddata','canplay','error'].forEach(ev=>v.addEventListener(ev,lpBgOk));if(v.readyState>=2)lpBgOk()}
 function lpSetVideo(u){const v=$('#lpVideo');let im=$('#lpImg');
-  if(isVid(u)){if(im)im.remove();v.classList.remove('off');v.src=u;v.play().catch(()=>{})}
-  else{v.classList.add('off');if(!im){im=document.createElement('img');im.id='lpImg';im.alt='';im.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover';v.parentNode.appendChild(im)}im.src=u}}
+  try{localStorage.setItem('lp_bg',u)}catch(e){}
+  if(isVid(u)){if(im)im.remove();v.classList.remove('off');if(v.getAttribute('src')!==u){v.src=u;v.load()}v.play().catch(()=>{});if(v.readyState>=2)lpBgOk()}
+  else{v.classList.add('off');v.removeAttribute('src');
+    if(!im){im=document.createElement('img');im.id='lpImg';im.alt='';im.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover';im.onload=im.onerror=lpBgOk;v.parentNode.appendChild(im)}
+    if(im.getAttribute('src')!==u)im.src=u;if(im.complete)lpBgOk()}}
 async function lpLoadVideo(){let u=DEF_VIDEO;try{const r=await sb.from('app_settings').select('value').eq('key','login_bg_video').maybeSingle();if(r.data&&r.data.value)u=r.data.value}catch(e){}lpSetVideo(u)}
 $('#lpVideo').addEventListener('error',e=>e.target.classList.add('off'));
 $('#lpMute').onclick=()=>{const v=$('#lpVideo');v.muted=!v.muted;$('#lpMute').textContent=v.muted?'🔇':'🔊';if(!v.muted)v.play().catch(()=>{})};
@@ -1632,7 +1642,7 @@ $('#lpUp').onclick=()=>{if(isAdmin)$('#lpFile').click()};
 $('#lpFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!isAdmin)return;
   lpMsg('กำลังอัปโหลด...');
   try{await uiUpload('login',f);lpMsg(f.type.startsWith('video/')?'เปลี่ยนวิดีโอพื้นหลังแล้ว':'เปลี่ยนรูปพื้นหลังแล้ว')}catch(err){lpMsg('อัปโหลดไม่สำเร็จ: '+(err.message||err),1)}};
-$('#lpRst').onclick=async()=>{if(!isAdmin)return;try{const r=await sb.from('app_settings').delete().eq('key','login_bg_video');if(r.error)throw r.error;lpSetVideo(DEF_VIDEO);lpMsg('กลับไปใช้วิดีโอเริ่มต้นแล้ว')}catch(err){lpMsg('ทำไม่สำเร็จ: '+(err.message||err),1)}};
+$('#lpRst').onclick=async()=>{if(!isAdmin)return;try{await uiReset('login');lpMsg('กลับไปใช้พื้นหลังเริ่มต้นแล้ว')}catch(err){lpMsg('ทำไม่สำเร็จ: '+(err.message||err),1)}};
 
 /* เข้าเกม */
 async function enterGame(){
@@ -1645,7 +1655,7 @@ $('#lpEnter').onclick=enterGame;
 const UIS=[['login','พื้นหลังหน้าล็อกอิน','🌌'],['lobby','พื้นหลังล็อบบี้','🏞️'],['gem','ไอคอนคริสตัล 💎','💎'],
   ['quest','ไอคอนภารกิจ','📋'],['shop','ไอคอนร้านค้า','🛍️'],['bag','ไอคอนคลังของ','🎒'],['adm','ไอคอนควบคุม','🛠️'],
   ['home','เมนูล่าง: หน้าหลัก','🏠'],['team','เมนูล่าง: ทีม','👥'],['act','ไอคอนกิจกรรม','📅'],['set','ไอคอนตั้งค่า','⚙️']];
-const UIE={'📋':'quest','🛍':'shop','🎒':'bag','🛠':'adm','🏠':'home','👥':'team','📅':'act','⚙':'set'};   /* อีโมจิ (ไม่รวม FE0F) → คีย์ */
+const UIE={'📋':'quest','🛍':'shop','🎒':'bag','🛠':'adm','🏠':'home','👥':'team','📅':'act','⚙':'set','💎':'gem'};   /* อีโมจิ (ไม่รวม FE0F) → คีย์ */
 const uiK=k=>k==='login'?'login_bg_video':'ui_'+k,nf=t=>String(t).replace(/\uFE0F/g,'');
 let UI={};try{UI=JSON.parse(localStorage.getItem('ui_cache')||'{}')||{}}catch(e){}
 function isVid(u){return /\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/i.test(u||'')}
@@ -1676,7 +1686,16 @@ function uiApply(){
     const t=[...el.childNodes].find(n=>n.nodeType===3&&n.nodeValue.trim());if(!t)return;
     const v=nf(t.nodeValue).replace(/^\s+/,'');
     for(const e in UIE){if(UI[UIE[e]]&&v.startsWith(e)){const sp=document.createElement('span');sp.className='uim';sp.dataset.e=e;sp.dataset.u=UI[UIE[e]];sp.innerHTML=uiMedia(UI[UIE[e]]);
-      el.insertBefore(sp,t);t.nodeValue=v.slice(e.length);break}}})}
+      el.insertBefore(sp,t);t.nodeValue=v.slice(e.length);break}}});
+  if(UI.gem)document.querySelectorAll('#sheet,#shopWin,#pop').forEach(root=>{   /* 💎 ที่แทรกอยู่ในข้อความ (ราคา รางวัล ฯลฯ) */
+    const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.nodeValue.includes('💎')&&!/^(OPTION|TEXTAREA|SELECT|STYLE|SCRIPT|TITLE)$/.test(n.parentNode.tagName)?1:2}),a=[];
+    while(w.nextNode())a.push(w.currentNode);
+    a.forEach(n=>{const f=document.createDocumentFragment();n.nodeValue.split('💎').forEach((t,i)=>{
+      if(i){const sp=document.createElement('span');sp.className='uim';sp.dataset.e='💎';sp.dataset.u=UI.gem;sp.innerHTML=uiMedia(UI.gem);f.appendChild(sp)}
+      if(t)f.appendChild(document.createTextNode(t))});n.replaceWith(f)})})}
+/* ส่วนที่วาดทีหลัง (ป๊อปอัปซื้อ ร้านค้า ฯลฯ) ก็เปลี่ยนรูปตามอัตโนมัติ */
+let uiRaf=0;const uiMo=new MutationObserver(()=>{if(uiRaf)return;uiRaf=requestAnimationFrame(()=>{uiRaf=0;uiMo.disconnect();try{uiApply()}catch(e){}uiMo.observe($('#app'),{childList:true,subtree:true})})});
+if(!OVL)uiMo.observe($('#app'),{childList:true,subtree:true});
 const _os=openSheet;openSheet=function(h){_os(h);uiApply()};
 const _ps=paintShop;paintShop=function(f){_ps(f);uiApply()};
 async function uiLoad(){try{const r=await sb.from('app_settings').select('key,value').in('key',UIS.map(x=>uiK(x[0])));
@@ -1711,7 +1730,7 @@ if(!OVL)uiApply();
     try{localStorage.removeItem(POP_KEY)}catch(e){}
     try{window.opener.postMessage({type:'lobby-auth',access_token:s&&s.access_token,refresh_token:s&&s.refresh_token,error:s?null:(err||'no session')},location.origin)}catch(e){}
     setTimeout(()=>window.close(),250);return}
-  if(!OVL){lpLoadVideo();uiLoad()}
+  if(!OVL){const _c=localStorage.getItem('lp_bg');if(_c)lpSetVideo(_c);lpLoadVideo();uiLoad()}
   if(err)lpMsg('เข้าสู่ระบบไม่สำเร็จ: '+err,1);
   let s=null;try{s=(await sb.auth.getSession()).data.session}catch(e){}
   if(s){await lpSession(s);if(OVL)await enterGame()}})();
