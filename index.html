@@ -593,8 +593,10 @@ const veil=$('#veil'),sheetEl=$('#sheet');
 function shopOn(){const w=document.getElementById('shopWin');return !!w&&w.classList.contains('on')}
 function closeShop(){const w=document.getElementById('shopWin');if(!w||!w.classList.contains('on'))return;w.classList.remove('on');closePop();pv={};outfit()}
 function openSheet(h){closeShop();parkSize();sheetEl.dataset.v='';veil.classList.remove('vclr');sheetEl.innerHTML=h;sheetEl.classList.add('on');veil.classList.add('on')}
-function closeSheet(){closePop();parkSize();sheetEl.dataset.v='';veil.classList.remove('vclr');sheetEl.classList.remove('on');veil.classList.remove('on');pv={};tmp=null;tmpChar=null;outfit()}
-veil.onclick=closeSheet;
+function closeSheet(){closePop();parkSize();const wasFr=sheetEl.dataset.v==='friends';
+  if(wasFr){sheetEl.classList.remove('on');sheetEl.style.transition='none';sheetEl.innerHTML='';sheetEl.dataset.v='';void sheetEl.offsetWidth;setTimeout(()=>{sheetEl.style.transition=''},60)}   /* ป๊อปอัพเพื่อน: ปิดแล้วหายทันที ไม่เลื่อนลงข้างล่าง */
+  sheetEl.dataset.v='';veil.classList.remove('vclr');sheetEl.classList.remove('on');veil.classList.remove('on');pv={};tmp=null;tmpChar=null;outfit()}
+veil.onclick=e=>{const tp=veil.classList.contains('vclr')&&document.elementsFromPoint(e.clientX,e.clientY).some(x=>x.id==='prof'||(x.closest&&x.closest('#prof')));closeSheet();if(tp&&typeof openProfileCard==='function')openProfileCard()};
 sheetEl.addEventListener('click',e=>{if(e.target.closest('[data-x]'))closeSheet()});
 async function rpc(n,a){const r=await sb.rpc(n,a);if(r.error)throw new Error(r.error.message);return r.data}
 let admCache={};const AC=async(k,f)=>admCache[k]||(admCache[k]=await f());
