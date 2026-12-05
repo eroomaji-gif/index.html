@@ -2303,5 +2303,57 @@ $('#prof').onclick=()=>openProfileCard();
 })();
   </script>
   
+<style id="landscapeCss">
+/* ===== เลย์เอาต์แนวนอน (ใช้เมื่อหน้าจอกว้างกว่าสูง) · อยู่ท้ายสุดเพื่อทับสไตล์เดิม ===== */
+@media (orientation:landscape){
+:root{--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sbt:env(safe-area-inset-bottom,0px)}
+.app{width:100vw;max-width:none;height:100dvh;max-height:none}
+.dome{top:4%;width:min(130%,150dvh)}.floor{height:30%}
+/* แถบบน: โปรไฟล์ซ้าย (ย่อ) · เหรียญขวา */
+.top{padding:calc(6px + var(--st)) calc(10px + var(--sr)) 0 calc(8px + var(--sl))}
+#prof{transform:scale(.8);transform-origin:left top}
+.chip.cr{font-size:13px;padding:5px 12px}
+/* คอลัมน์ซ้าย: เพื่อน / ร้านค้า / คลังของ แล้วต่อด้วยปุ่มปล่อยตัวละคร */
+.side{left:calc(8px + var(--sl));top:calc(58px + var(--st));gap:6px}
+.sb{width:62px;height:48px;padding:4px 0 3px;border-radius:13px;font-size:10px;justify-content:center;gap:0}
+.sb span{font-size:20px;line-height:1.1}
+#bA{position:fixed;left:auto;right:calc(10px + var(--sr));top:calc(54px + var(--st));width:54px;height:44px}
+.cta{left:calc(8px + var(--sl));transform:none;bottom:auto;top:calc(58px + var(--st) + 156px + 10px);width:148px;height:44px;padding:0 8px;font-size:14px;border-radius:15px;border-width:2px}
+.cta:active{transform:translateY(4px)}
+/* ตัวละครอยู่กลางพื้นที่ที่เหลือ */
+.stage{left:calc(170px + var(--sl));right:calc(10px + var(--sr));top:calc(50px + var(--st));bottom:calc(56px + var(--sbt))}
+.say{left:calc(50% + 12dvh)}
+.nav{left:auto;right:calc(8px + var(--sr));width:min(460px,calc(100% - 190px - var(--sl)))}
+.nav button{padding:5px 0;font-size:12px}.nav button span{font-size:20px}
+.toast{top:calc(54px + var(--st))}
+.fpop{bottom:calc(64px + var(--sbt))}
+/* ร้านค้า/คลังของ: หน้าต่างใหญ่ขึ้น */
+.shopWin{left:calc(164px + var(--sl));right:calc(14px + var(--sr));top:calc(46px + var(--st));bottom:calc(10px + var(--sbt))}
+#shopGrid{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
+/* ป๊อปอัปรายละเอียดไอเทม: รูปซ้าย ปุ่มขวา */
+.popbox{width:auto;max-width:min(600px,92vw);display:grid;grid-template-columns:auto minmax(150px,1fr);grid-template-areas:"hd hd" "img ft";column-gap:14px;padding:10px 12px}
+.pophd{grid-area:hd}
+.popimg{grid-area:img;width:min(64dvh,320px);height:min(64dvh,320px)}
+.popft{grid-area:ft;flex-direction:column;justify-content:center;align-items:stretch;margin-top:0;gap:12px}
+.popft .pr{align-self:center}.popact{flex:none;flex-direction:column}
+/* แผ่นเมนูทั่วไป */
+.sheet{left:0;right:0;margin:0 auto;width:min(94%,700px);max-height:92%;border-radius:20px 20px 0 0}
+.sheet .grid:not(.g4){grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}
+/* เพื่อน / แอดเพื่อน / การ์ดโปรไฟล์: ขยายให้พอดีจอแนวนอน */
+#sheet[data-v="friends"]{left:0;right:0;margin:0 auto;width:min(94%,820px);top:4%;height:92%;border-radius:20px}
+.fad{padding-top:calc(8px + var(--st));padding-left:max(14px,calc(50% - 380px));padding-right:max(14px,calc(50% - 380px))}
+.pcw .pcpanel,.pcw.fr .pcpanel{--pw:min(72vw,calc(76dvh*1.125));width:var(--pw);left:calc(50% - var(--pw)/2);top:calc(50% - var(--pw)*.4443 - 16px)}
+/* หน้าล็อกอิน: การ์ดสูงเกินจอแนวนอนได้ ให้เลื่อนได้ */
+#lp{align-items:flex-start;overflow-y:auto}#lp .card{margin:auto;padding:16px}
+}
+</style>
+<script>
+/* พยายามล็อกจอแนวนอน (เบราว์เซอร์ที่รองรับ/โหมดเต็มจอ) · ในแอป WebView ให้ล็อกที่ฝั่ง Android ด้วย */
+(function(){
+  function lk(){try{var o=screen.orientation;if(o&&o.lock)o.lock('landscape').catch(function(){})}catch(e){}}
+  lk();
+  addEventListener('pointerdown',function f(){lk();removeEventListener('pointerdown',f)},{passive:true});
+})();
+</script>
 </body>
 </html>
