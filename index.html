@@ -2173,6 +2173,29 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .tmtag button{flex:none;width:28px;height:28px;border:0;background:none;padding:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
 .tmtag.me button{pointer-events:auto;cursor:pointer}
 .tmtag.me button:active{transform:scale(.88)}
+.tmtag .tmchat{position:absolute;left:100%;top:-2px;margin-left:8px;width:34px;height:34px;padding:0;background:#fff;border:2px solid #000;border-radius:6px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;pointer-events:none;cursor:pointer}
+.tmtag.me .tmchat{pointer-events:auto}
+.tmtag.me .tmchat:active{transform:scale(.9)}
+.tmchat i{position:absolute;top:-7px;right:-7px;width:12px;height:12px;border-radius:50%;background:#ef4444;border:2px solid #fff;display:none}
+.tmchat.un i{display:block}
+.tmsay{position:absolute;z-index:6;max-width:210px;min-width:40px;padding:6px 12px;background:#fff;border:2px solid #000;border-radius:16px;box-sizing:border-box;font-size:15px;font-weight:600;color:#111;line-height:1.25;text-align:center;transform:translate(-50%,-100%) scale(.85);transform-origin:50% 100%;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;word-break:break-word}
+.tmsay span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.tmsay::after{content:'';position:absolute;left:50%;bottom:-8px;width:12px;height:12px;background:#fff;border:solid #000;border-width:0 2px 2px 0;transform:translateX(-50%) rotate(45deg)}
+.tmsay.on{opacity:1;transform:translate(-50%,-100%) scale(1)}
+.tmcw{position:absolute;z-index:35;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92%,560px);height:min(88%,440px);background:#fff;border:2px solid #000;border-radius:6px;display:flex;flex-direction:column;padding:10px 12px 12px;box-sizing:border-box;touch-action:manipulation}
+.tmcw-h{flex:none;text-align:center;font-weight:700;font-size:15px;color:#1e293b;padding-bottom:8px}
+.tmcw-x{position:absolute;top:-14px;right:-14px;width:30px;height:30px;border:2px solid #000;background:#fff;border-radius:6px;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.tmcw-l{flex:1;min-height:0;overflow-y:auto;border:2px solid #000;padding:8px;display:flex;flex-direction:column;gap:8px;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.tmcw-m{max-width:78%;display:flex;flex-direction:column;gap:3px;align-self:flex-start}
+.tmcw-m.me{align-self:flex-end;align-items:flex-end}
+.tmcw-c{display:flex;align-items:center;gap:6px;max-width:100%;padding:2px 10px 2px 2px;background:#e8edf9;border-radius:14px;font-size:12px;font-weight:600;color:#1e293b}
+.tmcw-c img,.tmcw-c u{width:20px;height:20px;border-radius:50%;object-fit:cover;flex:none;background:#c7d2fe;display:flex;align-items:center;justify-content:center;font-size:11px;text-decoration:none}
+.tmcw-c span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tmcw-c i{font-style:normal;color:#d97706}
+.tmcw-t{border:2px solid #000;border-radius:6px;padding:4px 10px;background:#fff;font-size:14px;color:#111;word-break:break-word;white-space:pre-wrap}
+.tmcw-f{flex:none;display:flex;gap:8px;margin-top:10px}
+.tmcw-f input{flex:1;min-width:0;height:40px;border:2px solid #000;padding:0 10px;font-size:15px;font-family:inherit;box-sizing:border-box;outline:none;border-radius:0;background:#fff;color:#111}
+.tmcw-f button{flex:none;width:44px;height:40px;border:2px solid #000;background:#fff;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer}
 </style>`);
 const TM={on:false,team:null,chan:null,ts:0,mic:false,stream:null,track:null,pc:{},slots:[null,null,null,null],tagMe:null,sig:'',inv:null,watch:0,fr:0};
 const myN=()=>{const id=String((U&&U.id)||jwt().sub||'');return id?parseInt(id.replace(/-/g,'').slice(0,8),16)%90000000+10000000:0};
@@ -2196,7 +2219,7 @@ function layout(instant){if(!TM.on)return;placeMain(true,instant);layoutSlots()}
 function layoutSlots(){
   if(!TM.on)return;
   if(TM.tagMe)placeTag(TM.tagMe,ME_SLOT);
-  TM.slots.forEach((s,i)=>{if(!s)return;const g=geo(i);s.el.style.left=g.cx+'px';s.el.style.top=(g.feet-g.h)+'px';s.el.style.height=g.h+'px';placeTag(s.tag,i)})}
+  TM.slots.forEach((s,i)=>{if(!s)return;const g=geo(i);s.el.style.left=g.cx+'px';s.el.style.top=(g.feet-g.h)+'px';s.el.style.height=g.h+'px';placeTag(s.tag,i);placeSay(s)})}
 window.addEventListener('resize',()=>layout(true));
 document.addEventListener('pointerdown',()=>document.querySelectorAll('audio[data-tm]').forEach(a=>{if(a.paused&&a.srcObject)a.play().catch(()=>{})}),true);
 
@@ -2212,7 +2235,7 @@ function mkSlot(i,k){
   const el=document.createElement('div');el.className='tmslot';app.appendChild(el);
   const ch=makeChar(el),tag=mkTag(false);const s={i,k,el,ch,tag,sig:'',look:0};
   TM.slots[i]=s;layoutSlots();requestAnimationFrame(()=>requestAnimationFrame(()=>{el.classList.add('on');tag.classList.add('on')}));return s}
-function dropSlot(i){const s=TM.slots[i];if(!s)return;TM.slots[i]=null;s.el.classList.remove('on');s.tag.classList.remove('on');setTimeout(()=>{s.el.remove();s.tag.remove()},500)}
+function dropSlot(i){const s=TM.slots[i];if(!s)return;TM.slots[i]=null;s.el.classList.remove('on');s.tag.classList.remove('on');clearTimeout(s.sayT);if(s.say)s.say.classList.remove('on');setTimeout(()=>{s.el.remove();s.tag.remove();if(s.say)s.say.remove()},500)}
 async function dress(s,m){
   const sg=JSON.stringify([m.c,m.e]);if(s.sig===sg)return;s.sig=sg;
   const ids=[+m.c,...Object.values(m.e||{}).map(Number)].filter(id=>id>0&&items.some(x=>x.id===id&&(x.slot==='character'||x.slot==='effect')));
@@ -2251,6 +2274,56 @@ function onAct(p){
   if(p.s){try{sndPlay(s.ch,String(p.s))}catch(e){}}
   if(p.b){c.vy=-140;c.hv+=(Math.random()-.5)*90;c.kick=1}
   if(p.e)playEmote(s,String(p.e))}
+
+/* ---------- แชททีม (broadcast event 'chat') ----------
+   กดปุ่มเครื่องบินข้างป้ายชื่อ → เปิดหน้าต่างแชท (มีประวัติตั้งแต่เราอยู่ในทีม)
+   คนที่ไม่ได้เปิดหน้าต่างแชทอยู่ จะเห็นข้อความลอยเหนือหัวตัวละครของคนพิมพ์ */
+const PLANE='<svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 11.5 21 3l-5.5 18-4-7.5zM11.5 13.5 21 3" fill="none" stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+const X_SVG='<svg viewBox="0 0 24 24" width="16" height="16"><path d="M5 5l14 14M19 5L5 19" stroke="#dc2626" stroke-width="3" stroke-linecap="round"/></svg>';
+const CH={list:[],win:null,last:0};
+function placeSay(s){
+  if(!s.say)return;const g=geo(s.i),W=app.clientWidth,w=s.say.offsetWidth,hh=s.say.offsetHeight;
+  s.say.style.left=Math.min(W-w/2-6,Math.max(w/2+6,g.cx+g.h*.08))+'px';
+  s.say.style.top=Math.max(hh+8,g.feet-g.h+app.clientHeight*.07)+'px'}
+function showSay(s,txt){
+  if(!s.say){s.say=document.createElement('div');s.say.className='tmsay';s.say.innerHTML='<span></span>';app.appendChild(s.say)}
+  s.say.firstChild.textContent=txt;placeSay(s);void s.say.offsetWidth;s.say.classList.add('on');
+  clearTimeout(s.sayT);s.sayT=setTimeout(()=>{if(s.say)s.say.classList.remove('on')},Math.min(8000,3200+txt.length*70))}
+function chipHTML(m){
+  const u=/^(https?:|data:)/.test(m.av||''),a=u?`<img src="${esc(m.av)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`:`<u>${esc(m.av||(m.nm||'?').charAt(0).toUpperCase())}</u>`;
+  return a+`<span>${esc(m.nm||'?')}${m.gm?'<i> [GM]</i>':''}</span>`}
+function addRow(m){
+  if(!CH.win)return;const l=CH.win.querySelector('.tmcw-l'),r=document.createElement('div');
+  r.className='tmcw-m'+(m.me?' me':'');r.innerHTML='<div class="tmcw-c">'+chipHTML(m)+'</div><div class="tmcw-t"></div>';
+  r.lastChild.textContent=m.txt;l.appendChild(r);while(l.children.length>100)l.firstChild.remove();l.scrollTop=l.scrollHeight}
+function pushMsg(m){CH.list.push(m);if(CH.list.length>100)CH.list.shift();addRow(m)}
+function chatOpen(){
+  if(!TM.on||CH.win)return;
+  const w=document.createElement('div');w.className='tmcw';
+  w.innerHTML='<div class="tmcw-h">ทั้งทีม</div><button type="button" class="tmcw-x" aria-label="ปิด">'+X_SVG+'</button><div class="tmcw-l"></div><div class="tmcw-f"><input type="text" maxlength="200" placeholder="พิมพ์ข้อความ…" enterkeyhint="send" autocomplete="off"><button type="button" class="tmcw-s" aria-label="ส่ง">'+PLANE+'</button></div>';
+  app.appendChild(w);CH.win=w;CH.list.forEach(addRow);
+  TM.slots.forEach(s=>{if(s&&s.say)s.say.classList.remove('on')});
+  const cb=TM.tagMe&&TM.tagMe.querySelector('.tmchat');if(cb)cb.classList.remove('un');
+  const inp=w.querySelector('input');
+  w.querySelector('.tmcw-x').onclick=chatClose;w.querySelector('.tmcw-s').onclick=chatSend;
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();chatSend()}});
+  setTimeout(()=>{try{inp.focus()}catch(e){}},50)}
+function chatClose(){if(CH.win){CH.win.remove();CH.win=null}}
+function chatToggle(){CH.win?chatClose():chatOpen()}
+function chatSend(){
+  const inp=CH.win&&CH.win.querySelector('input');if(!inp||!TM.on)return;
+  const txt=inp.value.trim().slice(0,200);if(!txt)return;
+  const n=Date.now();if(n-CH.last<350)return;CH.last=n;
+  const w=who(),m={from:String(myN()),nm:w.nm,gm:w.gm,av:(w.av&&w.av.length<400&&!/^data:/.test(w.av))?w.av:'',txt};
+  try{TM.chan&&TM.chan.send({type:'broadcast',event:'chat',payload:m})}catch(e){}
+  pushMsg({...m,me:true});inp.value='';inp.focus()}
+function onChat(p){
+  if(!TM.on||!p||typeof p.txt!=='string')return;
+  const from=String(p.from),txt=p.txt.trim().slice(0,200);if(!txt||from===String(myN()))return;
+  pushMsg({from,nm:String(p.nm||'?').slice(0,40),gm:!!p.gm,av:(typeof p.av==='string'&&p.av.length<400)?p.av:'',txt,me:false});
+  if(CH.win)return;   /* เปิดหน้าต่างแชทอยู่ → เห็นในหน้าต่างแล้ว ไม่ต้องลอยเหนือหัว */
+  const s=TM.slots.find(x=>x&&x.k===from);if(s)showSay(s,txt);
+  const cb=TM.tagMe&&TM.tagMe.querySelector('.tmchat');if(cb)cb.classList.add('un')}
 
 /* ---------- ห้องทีม (Realtime) ---------- */
 function sync(){
@@ -2311,13 +2384,14 @@ function tmEnter(team){
   TM.on=true;window.__tmOn=true;TM.team=String(team||myN());TM.ts=Date.now();
   teamBtn&&teamBtn.classList.add('act');homeBtn&&homeBtn.classList.remove('act');
   TM.tagMe=mkTag(true);layout(false);paintMe();TM.tagMe.querySelector('button').onclick=tmMic;
+  {const cb=document.createElement('button');cb.type='button';cb.className='tmchat';cb.setAttribute('aria-label','แชททีม');cb.innerHTML=PLANE+'<i></i>';cb.onclick=chatToggle;TM.tagMe.appendChild(cb)}
   setTimeout(()=>{if(TM.tagMe)TM.tagMe.classList.add('on')},750);
   const ch=sb.channel('team:'+TM.team,{config:{presence:{key:String(myN())},broadcast:{self:false}}});TM.chan=ch;
-  ch.on('presence',{event:'sync'},sync).on('broadcast',{event:'sig'},({payload})=>onSig(payload)).on('broadcast',{event:'act'},({payload})=>onAct(payload))
+  ch.on('presence',{event:'sync'},sync).on('broadcast',{event:'sig'},({payload})=>onSig(payload)).on('broadcast',{event:'act'},({payload})=>onAct(payload)).on('broadcast',{event:'chat'},({payload})=>onChat(payload))
     .subscribe(st=>{if(st==='SUBSCRIBED'&&TM.chan===ch)track()});
   clearInterval(TM.watch);TM.watch=setInterval(()=>{if(!TM.on)return;const m=tmMeta();if(JSON.stringify({...m,ts:0})!==TM.sig)track()},2500)}
 function tmLeave(){
-  if(!TM.on)return;TM.on=false;window.__tmOn=false;clearInterval(TM.watch);
+  if(!TM.on)return;chatClose();CH.list.length=0;TM.on=false;window.__tmOn=false;clearInterval(TM.watch);
   Object.keys(TM.pc).forEach(closePeer);
   try{if(TM.chan){TM.chan.untrack();sb.removeChannel(TM.chan)}}catch(e){}TM.chan=null;
   if(TM.stream){TM.stream.getTracks().forEach(t=>t.stop())}TM.stream=TM.track=null;TM.mic=false;
