@@ -905,8 +905,10 @@ const sbHold=$('#sbHold');
 function parkSize(){const b=document.querySelector('.sizebar');if(b&&b.parentNode!==sbHold)sbHold.appendChild(b)}
 function openSettings(){
   openSheet(`<h2>⚙️ ตั้งค่า<button class="x" data-x>✕</button></h2>
-  <div class="setcard"><b>ตัวละครเล็กบนหน้าจอ</b><p class="mut">ปรับขนาดตัวละครที่เดินบนหน้าจอ และล็อกไม่ให้ลากตัวละครในล็อบบี้</p><div id="sbSlot"></div></div>`);
-  $('#sbSlot').appendChild(document.querySelector('.sizebar'));sheetEl.dataset.v='set'}
+  <div class="setcard"><b>ตัวละครเล็กบนหน้าจอ</b><p class="mut">ปรับขนาดตัวละครที่เดินบนหน้าจอ และล็อกไม่ให้ลากตัวละครในล็อบบี้</p><div id="sbSlot"></div></div>
+  <div class="setcard"><b>บัญชี</b><p class="mut">ออกจากระบบแล้วจะกลับไปหน้าเข้าสู่ระบบ</p><button class="btn red" id="setOut" style="width:100%">🚪 ออกจากระบบ</button></div>`);
+  $('#sbSlot').appendChild(document.querySelector('.sizebar'));sheetEl.dataset.v='set';
+  $('#setOut').onclick=()=>{if(confirm('ออกจากระบบใช่ไหม?'))$('#lpOut').onclick()}}
 $('#bSet').onclick=openSettings;
 let prefT;
 function applyPref(){
