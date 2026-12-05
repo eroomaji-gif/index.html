@@ -979,7 +979,7 @@ function avHTML(w){const u=/^(https?:|data:)/.test(w.av);
   return `<span${u||!w.av?'':' style="font-size:22px"'}>${esc(u||!w.av?w.nm.charAt(0).toUpperCase():w.av)}</span>`+(u?`<img src="${esc(w.av)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`:'')}
 function profile(){
   const e=eff(),fr=byId(+e.frame),bn=byId(+e.banner),pf=byId(+e.profile),w=who();
-  const psg=[fr&&fr.image_url,bn&&bn.image_url,pf&&pf.image_url,w.nm,w.av,w.gm].join('|');if(psg===profile.s)return;profile.s=psg;
+  const psg=[fr&&fr.image_url,bn&&bn.image_url,pf&&pf.image_url,w.nm,w.av,w.gm].join('|');if(psg===profile.s)return;profile.s=psg;if(window.PCC)delete window.PCC.self;
   $('#uname').textContent=w.nm+(w.gm?'[GM]':'');
   const ava=$('#ava'),as=w.av+'|'+w.nm+'|'+(pf?pf.image_url:'');
   if(ava.dataset.s!==as){ava.dataset.s=as;
@@ -1339,6 +1339,7 @@ function paintFriends(){
     </div>
   </div>`);
   sheetEl.dataset.v='friends';veil.classList.add('vclr');
+  setTimeout(()=>{(FR.friends||[]).slice(0,8).forEach((c,i)=>setTimeout(()=>{if(sheetEl.dataset.v==='friends')pcPrefetch(c.uid)},i*250))},300);
   if(hadFocus){const i=document.getElementById('frIn');if(i){i.focus();try{i.setSelectionRange(i.value.length,i.value.length)}catch(e){}}}
   if(frQ.length>=2)frSearch(frQ)}
 async function drawFriends(reload){
@@ -1355,6 +1356,7 @@ async function frSearch(q){const my=++frSeq;
   if(q.length<2){const b=$('#frRes');if(b)b.innerHTML='<p class="mut">พิมพ์ UID 8 หลัก หรือชื่ออย่างน้อย 2 ตัวอักษร</p>';return}
   try{const r=await rpc('cg_friend_search',{p_q:q});if(my!==frSeq)return;paintFrRes(r||[],q)}
   catch(e){if(my!==frSeq)return;const b=$('#frRes');if(b)b.innerHTML=`<p class="mut">ค้นหาไม่สำเร็จ: ${esc(e.message||'')}</p>`}}
+sheetEl.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('[data-fprof]');if(t)pcPrefetch(t.dataset.fprof)});
 sheetEl.addEventListener('input',e=>{if(e.target.id!=='frIn')return;frQ=e.target.value.trim();clearTimeout(frT);frT=setTimeout(()=>frSearch(frQ),350)});
 sheetEl.addEventListener('click',e=>{
   const t=e.target.closest('[data-finv],[data-fprof],[data-freq],[data-facc],[data-fdec],[data-frm]');if(!t)return;const d=t.dataset;
@@ -1387,6 +1389,7 @@ function fNotify(){
     onYes:async()=>{await rpc('cg_friend_respond',{p_id:+c.id,p_accept:true});FR=await rpc('cg_friend_list');toast('รับเป็นเพื่อนแล้ว');const d=$('#fdot');if(d)d.classList.toggle('hidden',!(FR.incoming||[]).length);if(sheetEl.querySelector('.f2'))paintFriends()},
     onNo:async()=>{await rpc('cg_friend_respond',{p_id:+c.id,p_accept:false});FR=await rpc('cg_friend_list');const d=$('#fdot');if(d)d.classList.toggle('hidden',!(FR.incoming||[]).length);if(sheetEl.querySelector('.f2'))paintFriends()}}))}
 setInterval(()=>{if(!document.hidden&&typeof U!=='undefined'&&U)fdotRefresh(true)},12000);
+setInterval(()=>{if(!document.hidden&&typeof U!=='undefined'&&U)pcPrefetch()},45000);
 
 /* ===== การ์ดโปรไฟล์ (แตะชื่อมุมซ้ายบน / ปุ่ม 👤 ในรายชื่อเพื่อน) · ข้อมูลจาก cg_profile_card ===== */
 const fmtDur=s=>{s=Math.floor(+s||0);const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?`${h} ชม. ${m} นาที`:m?`${m} นาที`:`${s} วินาที`};
@@ -1412,19 +1415,26 @@ function outfitFor(e,rows){
   const ch=+e.character?charDefRow(get(e.character)):DEFAULT_DEF,list=[];
   Object.keys(e).forEach(sl=>{if(['frame','banner','profile','character'].includes(sl)||!SLOTS[sl])return;const it=get(e[sl]);if(it&&fits(it,ch))list.push(withFx(it))});
   return{ch,list}}
+/* แคช + โหลดล่วงหน้าการ์ดโปรไฟล์ (stale-while-revalidate): กดแล้วขึ้นข้อมูลครบทันที แล้วค่อยอัปเดตเงียบ ๆ */
+window.PCC=window.PCC||{};const PCF={},pcKey=u=>u?String(u):'self';
+function pcFetch(uid){const k=pcKey(uid);if(PCF[k])return PCF[k];const t0=performance.now();
+  return PCF[k]=rpc('cg_profile_card',uid?{p_uid:+uid}:{}).then(d=>{if(d)window.PCC[k]={t:Date.now(),d};console.info('[cg_profile_card]',k,Math.round(performance.now()-t0)+'ms');return d}).finally(()=>{delete PCF[k]})}
+function pcPrefetch(uid){const c=window.PCC[pcKey(uid)];if(c&&Date.now()-c.t<30000)return;pcFetch(uid).catch(()=>{})}
 async function openProfileCard(uid){
-  const my=++PCT,self=!uid;pcEl.classList.toggle('fr',!self);
+  const my=++PCT,self=!uid,k=pcKey(uid);pcEl.classList.toggle('fr',!self);
   pcEl.innerHTML='<div class="pcbg" data-pcx></div>';pcEl.classList.add('on');
-  /* แสดงการ์ดทันทีด้วยข้อมูลในเครื่อง (ไม่ต้องรอเซิร์ฟเวอร์) แล้วค่อยอัปเดตเมื่อข้อมูลจริงมา */
-  let base;
+  const c=window.PCC[k],prev=c?JSON.stringify(c.d):'';
   try{
-    if(self){const e=eff(),w=who();base={name:w.nm+(w.gm?' [GM]':''),xp:XP||0,equipped:{frame:byId(+e.frame),banner:byId(+e.banner),profile:byId(+e.profile)},worn:e,items:[],stats:{},screen_sec:0,av:w.av,loading:1}}
-    else{const f=[].concat(FR.friends||[],FR.incoming||[],FR.outgoing||[]).find(c=>String(c.uid)===String(uid))||{};base={name:f.name||'...',xp:0,equipped:{},worn:{},items:[],stats:{},screen_sec:0,av:f.av||'',loading:1}}
-    paintProfileCard(base,self)}catch(e){}
-  let d;try{d=await Promise.race([rpc('cg_profile_card',self?{}:{p_uid:+uid}),new Promise((_,j)=>setTimeout(()=>j(new Error('โหลดโปรไฟล์ช้า')),15000))])}
+    if(c){const d0=Object.assign({},c.d);if(self)d0.xp=Math.max(+d0.xp||0,XP||0);paintProfileCard(d0,self)}   /* มีแคช: ขึ้นข้อมูลครบทันที */
+    else if(self){const e=eff(),w=who();paintProfileCard({name:w.nm+(w.gm?' [GM]':''),xp:XP||0,equipped:{frame:byId(+e.frame),banner:byId(+e.banner),profile:byId(+e.profile)},worn:e,items:[],stats:{},screen_sec:0,av:w.av,loading:1},self)}
+    else{const f=[].concat(FR.friends||[],FR.incoming||[],FR.outgoing||[]).find(x=>String(x.uid)===String(uid))||{};paintProfileCard({name:f.name||'...',xp:0,equipped:{},worn:{},items:[],stats:{},screen_sec:0,av:f.av||'',loading:1},self)}
+  }catch(e){}
+  if(c&&Date.now()-c.t<15000)return;   /* แคชยังสดอยู่ ไม่ต้องยิงซ้ำ */
+  let d;try{d=await Promise.race([pcFetch(uid),new Promise((_,j)=>setTimeout(()=>j(new Error('โหลดโปรไฟล์ช้า')),15000))])}
   catch(e){if(my!==PCT)return;toast((e&&e.message)||'โหลดโปรไฟล์ไม่สำเร็จ',1);return}
   if(my!==PCT||!d)return;
   if(self)d.xp=Math.max(+d.xp||0,XP||0);
+  if(prev&&prev===JSON.stringify(d))return;   /* ข้อมูลไม่เปลี่ยน ไม่ต้องวาดใหม่ */
   paintProfileCard(d,self)}
 function paintProfileCard(d,self){
   const g=gmSplit(d.name);if(self&&who().gm)g.gm=true;if(d.gm||d.is_gm||d.is_admin)g.gm=true;const eq=d.equipped||{},fr=eq.frame,bn=eq.banner,pf=eq.profile,st=d.stats||{};
@@ -1959,7 +1969,7 @@ $('#lpRst').onclick=async()=>{if(!isAdmin)return;try{await uiReset('login');lpMs
 
 /* เข้าเกม */
 async function enterGame(){
-  if(entered)return;entered=true;LP.classList.add('hidden');app.classList.remove('hidden');profile();
+  if(entered)return;entered=true;LP.classList.add('hidden');app.classList.remove('hidden');profile();setTimeout(()=>{try{pcPrefetch()}catch(e){}},500);
   try{$('#bA').classList.toggle('hidden',!isAdmin);await load();if(OVL)ovlStart();else if(nativeOn()&&window.Android.isOverlayOn&&window.Android.isOverlayOn())setOut(true,true)}catch(e){toast(e.message,1);showChars()}
   let tk=0;setInterval(()=>{if(document.hidden||sheetEl.classList.contains('on')||shopOn()||Q.n||prefT)return;(++tk%10===0?load():refreshState()).catch(()=>{})},30000)}
 $('#lpEnter').onclick=enterGame;
