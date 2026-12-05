@@ -586,8 +586,8 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 const $=s=>document.querySelector(s),app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const SLOTS={character:'ตัวละคร',weapon:'อาวุธ',armor:'เกราะ',accessory:'ไอเทมเสริม',effect:'เอฟเฟกต์',profile:'รูปโปรไฟล์',frame:'กรอบโปรไฟล์',banner:'แบนเนอร์'};
-const ISLOTS=Object.keys(SLOTS).filter(k=>k!=='character');
+const SLOTS={character:'ตัวละคร',weapon:'อาวุธ',armor:'เกราะ',accessory:'ไอเทมเสริม',effect:'เอฟเฟกต์',tapfx:'เอฟเฟกต์การกด',profile:'รูปโปรไฟล์',frame:'กรอบโปรไฟล์',banner:'แบนเนอร์'};
+const ISLOTS=Object.keys(SLOTS).filter(k=>k!=='character'&&k!=='tapfx');
 const ZDEF={weapon:7,armor:5,accessory:7,effect:8};
 let sb,T,U,isAdmin=false,busy=false,S={crystals:0,scale:100,locked:false,owned:[],equipped:{},claimed:[]},items=[],quests=[],pkgs=[],pv={},CFG={};
 let tmp=null,tmpChar=null,tmpN=0,out=false,prev=false,prevT;
@@ -830,7 +830,7 @@ const lcUid=()=>{try{return jwt().sub||''}catch(e){return ''}};
 function lcSave(){try{
   if(tmpChar||!S||!S.equipped)return;
   const ch=charDef(S.equipped.character),list=[];
-  Object.keys(S.equipped).forEach(s=>{if(['frame','banner','profile','character'].includes(s)||!SLOTS[s])return;const it=items.find(i=>i.id===+S.equipped[s]);if(it&&fits(it,ch))list.push(withFx(it))});
+  Object.keys(S.equipped).forEach(s=>{if(['frame','banner','profile','character','tapfx'].includes(s)||!SLOTS[s])return;const it=items.find(i=>i.id===+S.equipped[s]);if(it&&fits(it,ch))list.push(withFx(it))});
   const sig=ch.key+'|'+list.map(i=>[i.fxk||'',i.id,i.image_url,i.ox,i.oy,i.sc,i.z,i.anchor].join(':')).join(',')+'|'+S.scale+'|'+S.locked;
   if(sig===lcSig)return;lcSig=sig;
   LC.set('last',{uid:lcUid(),def:ch===DEFAULT_DEF?{id:0}:ch,cd:CD[+S.equipped.character]||null,list,scale:S.scale,locked:S.locked,sig})}catch(e){}}
@@ -962,7 +962,7 @@ function withFx(it){   /* ไอเทมเอฟเฟกต์เคลื่
   if(!d||d.type!=='fx'||!d.fx)return it;return{...it,fx:d.fx,fxk:'f'+(d.rev||it.fxk||'')}}
 function outfitData(withPv){
   const e=eff(withPv),ch=charDef(e.character),list=[];
-  Object.keys(e).forEach(s=>{if(['frame','banner','profile','character'].includes(s)||!SLOTS[s])return;const it=byId(+e[s]);if(it&&fits(it,ch))list.push(withFx(it))});
+  Object.keys(e).forEach(s=>{if(['frame','banner','profile','character','tapfx'].includes(s)||!SLOTS[s])return;const it=byId(+e[s]);if(it&&fits(it,ch))list.push(withFx(it))});
   return{ch,list}}
 var popLive=false;   /* ป๊อปอัปกำลังโชว์ตัวละครที่เล่นได้ */
 function syncPopChar(){if(!popLive)return;const o=outfitData(true);popCh.setChar(o.ch);popCh.setOutfit(o.list)}
@@ -1146,7 +1146,7 @@ function paintPop(){const pop=$('#pop');if(!pop)return;
   if(!s){popId=null;pop.classList.remove('on');return}
   $('#popName').textContent=s.name;
   /* ตัวละคร/ชุด/อาวุธ ฯลฯ → โชว์ตัวละครจริงให้ลองแตะลากได้ · กรอบโปรไฟล์/แบนเนอร์ → โชว์รูป · ตัวละครที่ยังโหลดไม่เสร็จ → รูปปกไปก่อน */
-  popLive=!(s.slot==='frame'||s.slot==='banner'||s.slot==='profile'||(s.slot==='character'&&s.id&&!CD[s.id]));
+  popLive=!(s.slot==='frame'||s.slot==='banner'||s.slot==='profile'||s.slot==='tapfx'||(s.slot==='character'&&s.id&&!CD[s.id]));
   $('#popImg').classList.toggle('live',popLive);syncPopChar();
   const im=$('#popImg img');if(im.getAttribute('src')!==s.image_url)im.src=s.image_url;
   $('#popFt').innerHTML=`<div class="popact">${popActions(s)}${rmBtn(s)}</div>${priceTag(s)}`;pop.classList.add('on')}
@@ -1491,7 +1491,7 @@ function outfitFor(e,rows){
   const R={};(rows||[]).forEach(r=>{R[+r.id]=r;if(r.char_data&&!CD[r.id])CD[r.id]=r.char_data});
   const get=id=>R[+id]||byId(+id);
   const ch=+e.character?charDefRow(get(e.character)):DEFAULT_DEF,list=[];
-  Object.keys(e).forEach(sl=>{if(['frame','banner','profile','character'].includes(sl)||!SLOTS[sl])return;const it=get(e[sl]);if(it&&fits(it,ch))list.push(withFx(it))});
+  Object.keys(e).forEach(sl=>{if(['frame','banner','profile','character','tapfx'].includes(sl)||!SLOTS[sl])return;const it=get(e[sl]);if(it&&fits(it,ch))list.push(withFx(it))});
   return{ch,list}}
 /* แคช + โหลดล่วงหน้าการ์ดโปรไฟล์ (stale-while-revalidate): กดแล้วขึ้นข้อมูลครบทันที แล้วค่อยอัปเดตเงียบ ๆ */
 window.PCC=window.PCC||{};const PCF={},pcKey=u=>u?String(u):'self';
@@ -1634,7 +1634,15 @@ async function adminItems(isChar){
   const run=cols=>{let q=sb.from('cg_items').select(cols);q=isChar?q.eq('slot','character').order('id'):q.neq('slot','character').order('slot').order('id');return q};
   const cols=ICOLS+(isChar?',rarity:char_data->>rarity':',fxt:char_data->>type');
   let r=await run(cols+',deleted');if(r.error)r=await run(cols);
-  return(r.data||[]).filter(x=>!x.deleted&&(isChar||SLOTS[x.slot]))}
+  return(r.data||[]).filter(x=>!x.deleted&&(isChar||(SLOTS[x.slot]&&x.slot!=='tapfx')))}
+async function adminTap(){
+  const run=cols=>sb.from('cg_items').select(cols).eq('slot','tapfx').order('id');
+  let r=await run(ICOLS+',deleted');if(r.error)r=await run(ICOLS);
+  return(r.data||[]).filter(x=>!x.deleted)}
+async function tapUp(s){if(!/^data:/i.test(s))return s;const b=await (await fetch(s)).blob(),ext=(b.type.split('/')[1]||'png').replace(/\W/g,'');
+  const path='tap_'+Date.now()+'_'+Math.random().toString(36).slice(2,8)+'.'+ext;
+  const r=await sb.storage.from('cg-items').upload(path,b,{contentType:b.type||'image/png'});if(r.error)throw new Error('อัปโหลดรูปเอฟเฟกต์ไม่สำเร็จ: '+r.error.message);
+  return sb.storage.from('cg-items').getPublicUrl(path).data.publicUrl}
 /* "ลบ" = ซ่อนออกจากร้าน (soft delete) เพื่อให้คนที่ซื้อ/รับไปแล้วยังเป็นเจ้าของถาวร */
 async function softDelete(id){
   let r=await sb.from('cg_items').update({active:false,deleted:true}).eq('id',id);
@@ -1642,7 +1650,7 @@ async function softDelete(id){
   if(r.error)throw new Error(r.error.message)}
 async function drawAdmin(){
   const st=sheetEl.scrollTop,sig=admTab+':'+((edit&&edit.id)||0)+':'+((qEdit&&qEdit.id)||0);
-  const tabs=[['items','ไอเทม'],['ch','ตัวละคร'],['pk','แพ็กคริสตัล'],['qs','เควส'],['lv','เลเวล'],['ord','ออเดอร์'],['nm','ชื่อ/บัตร'],['ui','รูป/วิดีโอ']];
+  const tabs=[['items','ไอเทม'],['tap','เอฟเฟกต์กด'],['ch','ตัวละคร'],['pk','แพ็กคริสตัล'],['qs','เควส'],['lv','เลเวล'],['ord','ออเดอร์'],['nm','ชื่อ/บัตร'],['ui','รูป/วิดีโอ']];
   let body='';
   if(admTab==='items'){
     const all=await AC('items',()=>adminItems(false));
@@ -1665,6 +1673,20 @@ async function drawAdmin(){
     all.map(i=>`<div class="row"><img src="${esc(i.image_url)}" style="width:40px;height:40px;object-fit:contain;background:var(--panel);border-radius:8px"><div class="tx"><b>${esc(i.name)}</b><small>${SLOTS[i.slot]||i.slot} · ${i.price} 💎 ${i.active?'':'(ปิดขาย)'}</small></div>
     <button class="btn gh" data-edit-item="${i.id}">แก้</button><button class="btn red" data-del-item="${i.id}">ลบ</button></div>`).join('');
     window._all=all}
+  else if(admTab==='tap'){
+    const all=await AC('tap',adminTap);window._all=all;
+    const e=(edit&&edit.slot==='tapfx')?edit:{name:'',price:0,active:true};
+    body=`<div class="row" style="flex-direction:column;align-items:stretch"><b>${e.id?'แก้ไขเอฟเฟกต์การกด #'+e.id:'เพิ่มเอฟเฟกต์การกดใหม่'}</b>
+    <input class="fld" id="t_name" placeholder="ชื่อเอฟเฟกต์" value="${esc(e.name)}">
+    <input class="fld" id="t_price" type="number" min="0" placeholder="ราคา (คริสตัล)" value="${e.price}">
+    <input class="fld" id="t_file" type="file" accept=".json,application/json">
+    <p class="mut" style="margin:0">ไฟล์เอฟเฟกต์ .tapfx.json จากตัวสร้างเอฟเฟกต์การกด ${e.id?'· ไม่เลือกไฟล์ใหม่ = ใช้ของเดิม':''}</p>
+    <input class="fld" id="t_cover" type="file" accept="image/*">
+    <p class="mut" style="margin:0">รูปปกในร้าน (ไม่เลือก = ใช้รูปแรกในไฟล์เอฟเฟกต์)</p>
+    <label class="mut" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="t_act" ${e.active!==false?'checked':''}> เปิดขายในร้าน</label>
+    <div class="bar"><button class="btn" data-save-tap>บันทึก</button>${e.id?'<button class="btn gh" data-new-item>ยกเลิกแก้ไข</button>':''}</div></div>`+
+    (all.map(i=>`<div class="row"><img src="${esc(i.image_url)}" style="width:40px;height:40px;object-fit:contain;background:var(--panel);border-radius:8px"><div class="tx"><b>${esc(i.name)}</b><small>เอฟเฟกต์การกด · ${i.price} 💎 ${i.active?'':'(ปิดขาย)'}</small></div>
+    <button class="btn gh" data-edit-item="${i.id}">แก้</button><button class="btn red" data-del-item="${i.id}">ลบ</button></div>`).join('')||'<p class="mut">ยังไม่มีเอฟเฟกต์การกด</p>')}
   else if(admTab==='ch'){
     const all=await AC('ch',()=>adminItems(true));window._chars=all;
     const e=edit||{name:'',price:0,gender:'female',active:true,char_data:{type:'single',rarity:'Common'}},d=e.char_data||{type:'single',rarity:'Common'};
@@ -1913,7 +1935,7 @@ async function saveChar(){
   return(!(edit&&edit.id)&&r.data&&r.data[0])?r.data[0].id:null}
 async function finishRw(id){const q=rwFlow.q;q.reward_item=id;q.newItem=id;qEdit=q;rwFlow=null;admTab='qs';edit=null;tmp=null;tmpChar=null;await load();toast('สร้างรางวัลแล้ว · เลือกให้ในเควสแล้ว กดบันทึกเควสได้เลย');drawAdmin()}
 
-sheetEl.addEventListener('click',e=>{const t=e.target.closest('[data-adm],[data-edit-item],[data-del-item],[data-new-item],[data-save-item],[data-edit-char],[data-del-char],[data-new-char],[data-save-char],[data-save-pk],[data-save-q],[data-save-sq],[data-edit-sq],[data-new-sq],[data-chip],[data-test-sq],[data-rw],[data-rw-cancel],[data-tog-q],[data-del-q],[data-ok],[data-no],[data-save-lv],[data-del-lv]');if(!t)return;const d=t.dataset;
+sheetEl.addEventListener('click',e=>{const t=e.target.closest('[data-adm],[data-edit-item],[data-del-item],[data-new-item],[data-save-item],[data-save-tap],[data-edit-char],[data-del-char],[data-new-char],[data-save-char],[data-save-pk],[data-save-q],[data-save-sq],[data-edit-sq],[data-new-sq],[data-chip],[data-test-sq],[data-rw],[data-rw-cancel],[data-tog-q],[data-del-q],[data-ok],[data-no],[data-save-lv],[data-del-lv]');if(!t)return;const d=t.dataset;
   if(d.rw!==undefined){const g=i=>$('#'+i),dt=v=>v?new Date(v).toISOString():null;
     rwFlow={kind:d.rw,q:{id:qEdit?qEdit.id:null,sort:parseInt(g('sq_n').value)||0,title:g('sq_t').value,descr:g('sq_d').value,code:g('sq_s').value,reward:parseInt(g('sq_r').value)||0,xp:parseInt(g('sq_x').value)||0,reward_item:g('sq_i').value?+g('sq_i').value:null,active:g('sq_a').checked,starts_at:dt(g('sq_b').value),ends_at:dt(g('sq_e').value),newItem:qEdit&&qEdit.newItem||null}};
     admTab=d.rw==='ch'?'ch':'items';edit=null;tmp=null;tmpChar=null;drawAdmin()}
@@ -1943,6 +1965,24 @@ sheetEl.addEventListener('click',e=>{const t=e.target.closest('[data-adm],[data-
   else if(d.saveChar!==undefined)guard(async()=>{const nid=await saveChar();if(rwFlow&&nid)return finishRw(nid);edit=null;tmpChar=null;await load();toast('บันทึกตัวละครแล้ว');drawAdmin()})
   else if(d.delChar)guard(async()=>{if(!confirm('ลบตัวละครนี้ออกจากร้าน? ผู้ที่ซื้อ/รับไปแล้วจะยังเป็นเจ้าของถาวร'))return;await softDelete(+d.delChar);await load();drawAdmin()})
   else if(d.delItem)guard(async()=>{if(!confirm('ลบไอเทมนี้ออกจากร้าน? ผู้ที่ซื้อ/รับไปแล้วจะยังเป็นเจ้าของถาวร'))return;await softDelete(+d.delItem);await load();drawAdmin()})
+  else if(d.saveTap!==undefined)guard(async()=>{
+    const name=$('#t_name').value.trim();if(!name)throw new Error('ใส่ชื่อเอฟเฟกต์');
+    const price=Math.max(0,parseInt($('#t_price').value)||0),active=$('#t_act').checked,file=$('#t_file').files[0],cf=$('#t_cover').files[0],isEdit=!!(edit&&edit.id);
+    if(!file&&!isEdit)throw new Error('เลือกไฟล์เอฟเฟกต์ (.tapfx.json) ก่อน');
+    let cd=null,cover=isEdit?edit.image_url:null;
+    if(file){toast('กำลังอ่านและอัปโหลดเอฟเฟกต์…');let o;
+      try{o=JSON.parse((await file.text()).replace(/^\uFEFF/,''))}catch(x){throw new Error('อ่านไฟล์ไม่ได้ ต้องเป็นไฟล์ .tapfx.json')}
+      if(o&&o.effect&&o.effect.format==='tapfx')o=o.effect;
+      if(!o||o.format!=='tapfx'||!o.settings||!Array.isArray(o.images)||!o.images.length)throw new Error('ไฟล์นี้ไม่ใช่ไฟล์เอฟเฟกต์การกด (.tapfx.json)');
+      const urls=[];for(const s of o.images.slice(0,8))urls.push(await tapUp(s));
+      cd={type:'tapfx',settings:o.settings,sound:o.sound||{enabled:true},images:urls,rev:Date.now()};
+      if(!cf)cover=urls[0]}
+    if(cf)cover=await upImg(cf);
+    const row={name,slot:'tapfx',price,gender:'any',anchor:'char',ox:0,oy:0,sc:100,z:1,active,image_url:cover};if(cd)row.char_data=cd;
+    const r=isEdit?await sb.from('cg_items').update(row).eq('id',edit.id):await sb.from('cg_items').insert(row);
+    if(r.error)throw new Error(r.error.message);
+    if(cd&&isEdit)delete CD[edit.id];
+    edit=null;await load();toast('บันทึกแล้ว');drawAdmin()})
   else if(d.saveItem!==undefined)guard(async()=>{const f=itemForm();if(!f.name)throw new Error('ใส่ชื่อไอเทม');if(rwFlow&&!(edit&&edit.id))f.active=false;let url=edit&&edit.image_url;const file=$('#f_file').files[0];
     if(file)url=await upImg(file);
     let fxData=null;
@@ -2148,6 +2188,99 @@ if(!OVL)uiApply();
   let s=null;try{s=(await sb.auth.getSession()).data.session}catch(e){}
   if(s){await lpSession(s);if(OVL)await enterGame()}})();
 
+
+/* ===== เอฟเฟกต์การกด: ผู้เล่นที่สวมไอเทมช่อง tapfx จะมีเอฟเฟกต์โผล่ตรงจุดที่แตะหน้าจอ ===== */
+function makeTapFX(){
+ const rnd=(a,b)=>a+Math.random()*(b-a);
+ function engine(cv,P,sprites){
+  const ctx=cv.getContext('2d');
+  let W=0,H=0,parts=[],ac=null,soundOn=true,last=0,running=false;
+  function fit(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0)}
+  addEventListener('resize',fit);fit();
+  function ping(){
+   if(!soundOn||P.volume<=0)return;
+   try{
+    ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+    if(ac.state==='suspended')ac.resume();
+    const t=ac.currentTime,v=P.volume/100,pk=P.pitch/100,len=ac.sampleRate*.25;
+    const buf=ac.createBuffer(1,len,ac.sampleRate),d=buf.getChannelData(0);
+    for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3);
+    const n=ac.createBufferSource();n.buffer=buf;
+    const hp=ac.createBiquadFilter();hp.type='highpass';hp.frequency.value=2500*pk;
+    const g=ac.createGain();g.gain.setValueAtTime(.55*v,t);g.gain.exponentialRampToValueAtTime(.001,t+.25);
+    n.connect(hp);hp.connect(g);g.connect(ac.destination);n.start(t);
+    for(let i=0;i<4;i++){
+     const o=ac.createOscillator(),og=ac.createGain(),st=t+i*.035+Math.random()*.02;
+     o.type='sine';o.frequency.value=(1800+Math.random()*2800)*pk;
+     og.gain.setValueAtTime(.001,st);og.gain.exponentialRampToValueAtTime(.16*v,st+.005);og.gain.exponentialRampToValueAtTime(.001,st+.35);
+     o.connect(og);og.connect(ac.destination);o.start(st);o.stop(st+.4);
+    }
+   }catch(e){}
+  }
+  function burst(x,y){
+   if(!sprites.length)return;
+   const rad=Math.PI/180;
+   for(let i=0;i<P.count;i++){
+    const a=(P.angle+rnd(-P.spread/2,P.spread/2))*rad,sp=P.speed*(1+rnd(-P.speedVar,P.speedVar)/100);
+    const sz=P.size*(1+rnd(-P.sizeVar,P.sizeVar)/100);
+    parts.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,r:rnd(0,6.28),vr:rnd(-1,1)*P.spin,t:0,life:P.life*rnd(.7,1.15),s:Math.max(4,sz),img:sprites[(Math.random()*sprites.length)|0]});
+   }
+   if(parts.length>1500)parts.splice(0,parts.length-1500);
+   ping();
+   if(!running){running=true;last=performance.now();requestAnimationFrame(frame)}
+  }
+  function frame(now){
+   const dt=Math.min(.04,(now-last)/1000);last=now;
+   ctx.clearRect(0,0,W,H);
+   const gl=P.glow/100,sh=P.shrink/100;
+   for(let i=parts.length-1;i>=0;i--){
+    const p=parts[i];p.t+=dt;
+    if(p.t>=p.life){parts.splice(i,1);continue}
+    const k=Math.exp(-P.drag*dt);
+    p.vx*=k;p.vy=p.vy*k+P.gravity*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.r+=p.vr*dt;
+    const u=p.t/p.life,f=u<.55?1:1-(u-.55)/.45,sc=p.s*(1-sh*(1-f));
+    const w=p.img.naturalWidth||p.img.width,h=p.img.naturalHeight||p.img.height,asp=h/w;
+    ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.r);ctx.globalAlpha=Math.max(0,f);
+    if(gl>0){ctx.shadowColor='rgba(120,215,255,'+gl+')';ctx.shadowBlur=gl*28}
+    ctx.drawImage(p.img,-sc/2,-sc*asp/2,sc,sc*asp);ctx.restore();
+   }
+   if(parts.length)requestAnimationFrame(frame);else{running=false;ctx.clearRect(0,0,W,H)}
+  }
+  return {burst,ping,clear(){parts=[]},setSound(b){soundOn=b}};
+ }
+ // ใช้บนเว็บปลายทาง: TapFX.mount(ข้อมูลจากไฟล์ .tapfx.json)
+ function mount(data,opt){
+  opt=opt||{};
+  const cv=document.createElement('canvas');
+  cv.style.cssText='position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:2147483000';
+  document.body.appendChild(cv);
+  const P=Object.assign({},data.settings),sprites=[];
+  (data.images||[]).forEach(u=>{const im=new Image();im.onload=()=>sprites.push(im);im.src=u});
+  const eng=engine(cv,P,sprites);
+  eng.setSound(data.sound?data.sound.enabled!==false:true);
+  const target=opt.target||window;
+  const h=e=>eng.burst(e.clientX,e.clientY);
+  target.addEventListener('pointerdown',h,{passive:true});
+  eng.destroy=()=>{target.removeEventListener('pointerdown',h);cv.remove()};
+  eng.settings=P;
+  return eng;
+ }
+ return {engine,mount};
+}
+const TAPFX=makeTapFX();let tapCur={id:0,rev:null,eng:null},tapBusy=false;
+async function tapSync(){
+  if(tapBusy)return;tapBusy=true;
+  try{
+    const id=+(S&&S.equipped&&S.equipped.tapfx)||0;
+    if(!id){if(tapCur.eng)tapCur.eng.destroy();tapCur={id:0,rev:null,eng:null};return}
+    await ensureChars([id]);const d=CD[id],rev=d&&d.rev;
+    if(tapCur.id===id&&tapCur.rev===rev)return;
+    if(tapCur.eng)tapCur.eng.destroy();
+    tapCur={id,rev,eng:(d&&d.type==='tapfx'&&d.settings&&d.images)?TAPFX.mount(d):null};
+  }catch(e){}finally{tapBusy=false}
+}
+setInterval(tapSync,1200);
+
 </script>
 <script>
 /* ===== ระบบทีม: ล็อบบี้ 4 ช่อง + ไมค์คุยเรียลไทม์ + เชิญเพื่อน =====
@@ -2231,7 +2364,7 @@ document.addEventListener('pointerdown',()=>document.querySelectorAll('audio[dat
 function mkTag(me){const t=document.createElement('div');t.className='tmtag'+(me?' me':'');t.innerHTML='<b></b><button type="button" aria-label="ไมค์"></button>';app.appendChild(t);return t}
 function paintTag(tag,m,mic){tag.querySelector('b').innerHTML=nameOf(m);tag.querySelector('button').innerHTML=mic?IC_ON:IC_OFF}
 function tmMeta(){
-  const w=who(),e={};Object.keys(S.equipped||{}).forEach(s=>{if(['frame','banner','profile','character'].includes(s)||!SLOTS[s])return;e[s]=+S.equipped[s]});
+  const w=who(),e={};Object.keys(S.equipped||{}).forEach(s=>{if(['frame','banner','profile','character','tapfx'].includes(s)||!SLOTS[s])return;e[s]=+S.equipped[s]});
   return{n:myN(),nm:w.nm,gm:w.gm,ts:TM.ts,c:+(S.equipped&&S.equipped.character)||0,e,mic:!!TM.mic}}
 function paintMe(){if(TM.tagMe)paintTag(TM.tagMe,tmMeta(),TM.mic)}
 function track(){if(!TM.chan)return;const m=tmMeta();TM.sig=JSON.stringify({...m,ts:0});paintMe();try{TM.chan.track(m)}catch(e){}}
