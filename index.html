@@ -2309,24 +2309,28 @@ $('#prof').onclick=()=>openProfileCard();
 :root{--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sbt:env(safe-area-inset-bottom,0px)}
 .app{width:100vw;max-width:none;height:100dvh;max-height:none}
 .dome{top:4%;width:min(130%,150dvh)}.floor{height:30%}
-/* แถบบน: โปรไฟล์ซ้าย (ย่อ) · เหรียญขวา */
-.top{padding:calc(6px + var(--st)) calc(10px + var(--sr)) 0 calc(8px + var(--sl))}
+/* แถบบน: โปรไฟล์ชิดมุมซ้ายบน (ย่อ) · เหรียญ + ตั้งค่าชิดขวาบน */
+.top{padding:calc(6px + var(--st)) calc(56px + var(--sr)) 0 calc(8px + var(--sl))}
 #prof{transform:scale(.8);transform-origin:left top}
 .chip.cr{font-size:13px;padding:5px 12px}
-/* คอลัมน์ซ้าย: เพื่อน / ร้านค้า / คลังของ แล้วต่อด้วยปุ่มปล่อยตัวละคร */
-.side{left:calc(8px + var(--sl));top:calc(58px + var(--st));gap:6px}
-.sb{width:62px;height:48px;padding:4px 0 3px;border-radius:13px;font-size:10px;justify-content:center;gap:0}
-.sb span{font-size:20px;line-height:1.1}
-#bA{position:fixed;left:auto;right:calc(10px + var(--sr));top:calc(54px + var(--st));width:54px;height:44px}
-.cta{left:calc(8px + var(--sl));transform:none;bottom:auto;top:calc(58px + var(--st) + 156px + 10px);width:148px;height:44px;padding:0 8px;font-size:14px;border-radius:15px;border-width:2px}
-.cta:active{transform:translateY(4px)}
-/* ตัวละครอยู่กลางพื้นที่ที่เหลือ */
-.stage{left:calc(170px + var(--sl));right:calc(10px + var(--sr));top:calc(50px + var(--st));bottom:calc(56px + var(--sbt))}
+#bSet{position:fixed;top:calc(6px + var(--st));right:calc(8px + var(--sr));left:auto;bottom:auto;width:42px;height:40px;flex:none;padding:0;border:2px solid rgba(255,255,255,.55);border-radius:12px;font-size:0;justify-content:center;align-items:center;z-index:8}
+#bSet span{font-size:20px;line-height:1}
+/* คอลัมน์ซ้าย: เพื่อน / ตัวละคร / ร้านค้า / คลังของ / กิจกรรม แล้วต่อด้วยปุ่มปล่อยตัวละคร */
+.side{left:calc(8px + var(--sl));top:calc(78px + var(--st));gap:5px;align-items:flex-start}
+.sb{width:50px;height:38px;padding:3px 0 2px;border-radius:11px;font-size:9px;justify-content:center;gap:0}
+.sb span{font-size:17px;line-height:1.1}
+#bA{position:fixed;left:auto;right:calc(8px + var(--sr));top:calc(52px + var(--st));width:42px;height:40px}
+.side .cta{position:static;transform:none;width:132px;height:36px;margin-top:3px;padding:0 6px;font-size:13px;border-radius:13px;border-width:2px;box-shadow:0 3px 0 #3836a8,0 0 14px rgba(143,140,255,.55)}
+.side .cta:active{transform:translateY(3px);box-shadow:0 0 0 #3836a8}
+.side .cta.on{box-shadow:0 3px 0 #8c1f33}
+/* ตัวละครอยู่กลางจอ ใหญ่ขึ้น */
+.stage{left:0;right:0;top:calc(6px + var(--st));bottom:calc(36px + var(--sbt))}
 .say{left:calc(50% + 12dvh)}
-.nav{left:auto;right:calc(8px + var(--sr));width:min(460px,calc(100% - 190px - var(--sl)))}
-.nav button{padding:5px 0;font-size:12px}.nav button span{font-size:20px}
+.nav{left:auto;right:calc(8px + var(--sr));width:140px;background:none}
+.nav button{padding:3px 0;font-size:10px}.nav button span{font-size:18px}
+.nav .act{border-radius:12px 12px 0 0}
 .toast{top:calc(54px + var(--st))}
-.fpop{bottom:calc(64px + var(--sbt))}
+.fpop{bottom:calc(48px + var(--sbt))}
 /* ร้านค้า/คลังของ: หน้าต่างใหญ่ขึ้น */
 .shopWin{left:calc(164px + var(--sl));right:calc(14px + var(--sr));top:calc(46px + var(--st));bottom:calc(10px + var(--sbt))}
 #shopGrid{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
@@ -2353,6 +2357,22 @@ $('#prof').onclick=()=>openProfileCard();
   function lk(){try{var o=screen.orientation;if(o&&o.lock)o.lock('landscape').catch(function(){})}catch(e){}}
   lk();
   addEventListener('pointerdown',function f(){lk();removeEventListener('pointerdown',f)},{passive:true});
+})();
+</script>
+<script>
+/* แนวนอน: ย้ายปุ่ม "กิจกรรม" และปุ่ม "ปล่อยตัวละครลงจอ" ไปต่อท้ายคอลัมน์ซ้าย (แนวตั้งจะย้ายกลับที่เดิม) */
+(function(){
+  var mq=matchMedia('(orientation:landscape)'),side=document.querySelector('.side'),
+      bAct=document.getElementById('bAct'),cta=document.getElementById('cta');
+  if(!side||!bAct||!cta)return;
+  var pA=document.createComment('bAct'),pC=document.createComment('cta');
+  bAct.parentNode.insertBefore(pA,bAct);cta.parentNode.insertBefore(pC,cta);
+  function ap(){
+    if(mq.matches){bAct.classList.add('sb');side.appendChild(bAct);side.appendChild(cta)}
+    else{bAct.classList.remove('sb');pA.parentNode.insertBefore(bAct,pA.nextSibling);pC.parentNode.insertBefore(cta,pC.nextSibling)}
+  }
+  ap();
+  if(mq.addEventListener)mq.addEventListener('change',ap);else mq.addListener(ap);
 })();
 </script>
 </body>
