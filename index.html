@@ -1360,20 +1360,26 @@ function closeProfileCard(){PCT++;PCON=false;pcEl.classList.remove('on');pcEl.in
 pcEl.addEventListener('click',e=>{
   if(e.target.closest('[data-pcx]'))return closeProfileCard();
   if(e.target.closest('[data-pcedit]')){closeProfileCard();return loadMyName().then(openProfileEdit)}});
-/* ประกอบตัวละคร+ชุดจากรายการที่ใส่อยู่ (ทำเหมือน outfitData ของตัวละครหลัก) */
-function outfitFor(e){const t=tmpChar;tmpChar=null;
-  try{const ch=charDef(e.character),list=[];
-    Object.keys(e).forEach(sl=>{if(['frame','banner','profile','character'].includes(sl)||!SLOTS[sl])return;const it=byId(+e[sl]);if(it&&fits(it,ch))list.push(withFx(it))});
-    return{ch,list}}finally{tmpChar=t}}
+/* ประกอบตัวละคร+ชุดจากของที่ใส่อยู่ · ใช้ข้อมูลที่เซิร์ฟเวอร์ส่งมาก่อน (rows) เพื่อให้โชว์ได้แม้ของชิ้นนั้นเลิกขายแล้ว */
+function charDefRow(it){
+  if(!it)return DEFAULT_DEF;const d=it.char_data||CD[it.id];if(!d)return DEFAULT_DEF;
+  const base={id:it.id,key:it.id+'|'+(d.rev||JSON.stringify(d).length),name:it.name,rarity:d.rarity||'Common',gender:it.gender==='male'?'male':'female',ar:d.ar||CAN_AR};
+  if(d.type==='engine'&&d.cfg&&Array.isArray(d.cfg.parts)&&d.cfg.parts.length)return{...base,type:'engine',cfg:d.cfg,ar:d.ar||engAr(d.cfg)};
+  if(d.type==='single'&&d.src)return{...base,type:'single',src:d.src};
+  if(d.type==='rig'&&d.parts&&TEMPLATE_KEYS.every(k=>d.parts[k]))return{...base,type:'rig',neck:d.neck||M.neck,parts:d.parts};
+  return DEFAULT_DEF}
+function outfitFor(e,rows){
+  const R={};(rows||[]).forEach(r=>{R[+r.id]=r;if(r.char_data&&!CD[r.id])CD[r.id]=r.char_data});
+  const get=id=>R[+id]||byId(+id);
+  const ch=+e.character?charDefRow(get(e.character)):DEFAULT_DEF,list=[];
+  Object.keys(e).forEach(sl=>{if(['frame','banner','profile','character'].includes(sl)||!SLOTS[sl])return;const it=get(e[sl]);if(it&&fits(it,ch))list.push(withFx(it))});
+  return{ch,list}}
 async function openProfileCard(uid){
   const my=++PCT,self=!uid;
   pcEl.innerHTML='<div class="pcbg" data-pcx></div>';pcEl.classList.add('on');
   let d;try{d=await rpc('cg_profile_card',self?{}:{p_uid:+uid})}catch(e){if(my!==PCT)return;closeProfileCard();toast((e&&e.message)||'โหลดโปรไฟล์ไม่สำเร็จ',1);return}
   if(my!==PCT||!d)return;
-  if(self){d.xp=Math.max(+d.xp||0,XP||0);d.worn={...S.equipped}}
-  const w=d.worn||{};
-  try{await ensureChars([+w.character||0,...Object.keys(w).filter(k=>k==='effect').map(k=>+w[k])])}catch(e){}
-  if(my!==PCT)return;
+  if(self)d.xp=Math.max(+d.xp||0,XP||0);
   paintProfileCard(d,self)}
 function paintProfileCard(d,self){
   const g=gmSplit(d.name),eq=d.equipped||{},fr=eq.frame,bn=eq.banner,pf=eq.profile,st=d.stats||{};
@@ -1394,7 +1400,7 @@ function paintProfileCard(d,self){
     ${self?'<button class="pced" data-pcedit>✏️ แก้ไขชื่อ / ไอคอน</button>':''}
   </div>`;
   const box=pcEl.querySelector('.pcch');box.appendChild(pcChEl);
-  const o=outfitFor(d.worn||{});PCH.setChar(o.ch);PCH.setOutfit(o.list);
+  const o=outfitFor(d.worn||{},d.items);PCH.setChar(o.ch);PCH.setOutfit(o.list);
   PCON=true;pcEl.classList.add('on')}
 $('#prof').onclick=()=>openProfileCard();
 /* นับเวลาที่ตัวละครอยู่บนจอ (ส่งขึ้นเซิร์ฟเวอร์ทุก ~30 วิ ตอนปล่อยตัวละครลงจอ) */
