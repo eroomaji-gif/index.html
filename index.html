@@ -2182,20 +2182,26 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .tmsay span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .tmsay::after{content:'';position:absolute;left:50%;bottom:-8px;width:12px;height:12px;background:#fff;border:solid #000;border-width:0 2px 2px 0;transform:translateX(-50%) rotate(45deg)}
 .tmsay.on{opacity:1;transform:translate(-50%,-100%) scale(1)}
-.tmcw{position:absolute;z-index:35;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92%,560px);height:min(88%,440px);background:#fff;border:2px solid #000;border-radius:6px;display:flex;flex-direction:column;padding:10px 12px 12px;box-sizing:border-box;touch-action:manipulation}
-.tmcw-h{flex:none;text-align:center;font-weight:700;font-size:15px;color:#1e293b;padding-bottom:8px}
-.tmcw-x{position:absolute;top:-14px;right:-14px;width:30px;height:30px;border:2px solid #000;background:#fff;border-radius:6px;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer}
-.tmcw-l{flex:1;min-height:0;overflow-y:auto;border:2px solid #000;padding:8px;display:flex;flex-direction:column;gap:8px;touch-action:pan-y;-webkit-overflow-scrolling:touch}
-.tmcw-m{max-width:78%;display:flex;flex-direction:column;gap:3px;align-self:flex-start}
+.tmcw{position:absolute;z-index:35;left:50%;top:50%;transform:translate(-50%,-50%);width:min(94%,640px);height:min(88%,470px);display:flex;flex-direction:column;padding:10px 8px;box-sizing:border-box;border-radius:20px;border:2px solid rgba(255,255,255,.9);background:linear-gradient(160deg,rgba(246,243,252,.95),rgba(226,222,244,.93));box-shadow:0 8px 28px rgba(20,20,60,.4);touch-action:manipulation}
+.tmcw-h{flex:none;display:flex;align-items:center;gap:8px;margin-bottom:8px;padding:0 2px}
+.tmcw-h b{display:flex;align-items:center;gap:6px;font-size:16px;color:#2a2a55}
+.tmcw .uim{width:24px;height:24px}
+.tmcw-x{flex:none;width:36px;height:36px;border-radius:50%;border:2px solid #fff;background:rgba(255,255,255,.92);box-shadow:0 2px 6px rgba(0,0,0,.25);padding:0;display:grid;place-items:center;font-size:17px;color:#2a2a55;cursor:pointer}
+.tmcw-x .uim{width:22px;height:22px}
+.tmcw-l{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;background:#fff;border:2px solid rgba(90,80,150,.3);border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:8px;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.tmcw-m{max-width:80%;display:flex;flex-direction:column;gap:4px;align-self:flex-start}
 .tmcw-m.me{align-self:flex-end;align-items:flex-end}
-.tmcw-c{display:flex;align-items:center;gap:6px;max-width:100%;padding:2px 10px 2px 2px;background:#e8edf9;border-radius:14px;font-size:12px;font-weight:600;color:#1e293b}
-.tmcw-c img,.tmcw-c u{width:20px;height:20px;border-radius:50%;object-fit:cover;flex:none;background:#c7d2fe;display:flex;align-items:center;justify-content:center;font-size:11px;text-decoration:none}
+.tmcw-c{display:flex;align-items:center;gap:6px;max-width:100%;padding:3px 12px 3px 3px;border-radius:999px;background:linear-gradient(90deg,#2b2d4f,#5a5d9a);color:#fff;font-size:12px;font-weight:700}
+.tmcw-c img,.tmcw-c u{width:22px;height:22px;border-radius:50%;object-fit:cover;flex:none;background:#fbcfe8;color:#9d174d;display:flex;align-items:center;justify-content:center;font-size:12px;text-decoration:none}
 .tmcw-c span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tmcw-c i{font-style:normal;color:#d97706}
-.tmcw-t{border:2px solid #000;border-radius:6px;padding:4px 10px;background:#fff;font-size:14px;color:#111;word-break:break-word;white-space:pre-wrap}
-.tmcw-f{flex:none;display:flex;gap:8px;margin-top:10px}
-.tmcw-f input{flex:1;min-width:0;height:40px;border:2px solid #000;padding:0 10px;font-size:15px;font-family:inherit;box-sizing:border-box;outline:none;border-radius:0;background:#fff;color:#111}
-.tmcw-f button{flex:none;width:44px;height:40px;border:2px solid #000;background:#fff;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.tmcw-c i{font-style:normal;color:#fbbf24}
+.tmcw-t{padding:6px 12px;border:1.5px solid rgba(90,80,150,.22);border-radius:12px;background:#f3f1fb;color:#2a2a55;font-size:14px;font-weight:600;word-break:break-word;white-space:pre-wrap}
+.tmcw-m.me .tmcw-t{background:#e4e0f6}
+.tmcw-f{flex:none;display:flex;gap:8px;margin-top:8px}
+.tmcw-f input{flex:1;min-width:0;height:42px;border:2px solid rgba(90,80,150,.35);border-radius:12px;background:#fff;padding:0 12px;font-size:15px;font-weight:700;font-family:inherit;color:#0a6cff;outline:0;box-sizing:border-box;-webkit-user-select:text;user-select:text}
+.tmcw-f input::placeholder{color:#9a98b8;font-weight:600}
+.tmcw-f button{flex:none;width:52px;height:42px;border:2px solid rgba(90,80,150,.35);border-radius:12px;background:#f2b632;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.tmcw-f button:active{transform:scale(.94)}
 </style>`);
 const TM={on:false,team:null,chan:null,ts:0,mic:false,stream:null,track:null,pc:{},slots:[null,null,null,null],tagMe:null,sig:'',inv:null,watch:0,fr:0};
 const myN=()=>{const id=String((U&&U.id)||jwt().sub||'');return id?parseInt(id.replace(/-/g,'').slice(0,8),16)%90000000+10000000:0};
@@ -2279,7 +2285,7 @@ function onAct(p){
    กดปุ่มเครื่องบินข้างป้ายชื่อ → เปิดหน้าต่างแชท (มีประวัติตั้งแต่เราอยู่ในทีม)
    คนที่ไม่ได้เปิดหน้าต่างแชทอยู่ จะเห็นข้อความลอยเหนือหัวตัวละครของคนพิมพ์ */
 const PLANE='<svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 11.5 21 3l-5.5 18-4-7.5zM11.5 13.5 21 3" fill="none" stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>';
-const X_SVG='<svg viewBox="0 0 24 24" width="16" height="16"><path d="M5 5l14 14M19 5L5 19" stroke="#dc2626" stroke-width="3" stroke-linecap="round"/></svg>';
+const ic=e=>{try{return fIc(e)}catch(_){return e}};
 const CH={list:[],win:null,last:0};
 function placeSay(s){
   if(!s.say)return;const g=geo(s.i),W=app.clientWidth,w=s.say.offsetWidth,hh=s.say.offsetHeight;
@@ -2300,7 +2306,7 @@ function pushMsg(m){CH.list.push(m);if(CH.list.length>100)CH.list.shift();addRow
 function chatOpen(){
   if(!TM.on||CH.win)return;
   const w=document.createElement('div');w.className='tmcw';
-  w.innerHTML='<div class="tmcw-h">ทั้งทีม</div><button type="button" class="tmcw-x" aria-label="ปิด">'+X_SVG+'</button><div class="tmcw-l"></div><div class="tmcw-f"><input type="text" maxlength="200" placeholder="พิมพ์ข้อความ…" enterkeyhint="send" autocomplete="off"><button type="button" class="tmcw-s" aria-label="ส่ง">'+PLANE+'</button></div>';
+  w.innerHTML='<div class="tmcw-h"><button type="button" class="tmcw-x" aria-label="ย้อนกลับ">'+ic('🔙')+'</button><b>'+ic('👥')+'<span>ทั้งทีม</span></b></div><div class="tmcw-l"></div><div class="tmcw-f"><input type="text" maxlength="200" placeholder="พิมพ์ข้อความ…" enterkeyhint="send" autocomplete="off"><button type="button" class="tmcw-s" aria-label="ส่ง">'+PLANE+'</button></div>';
   app.appendChild(w);CH.win=w;CH.list.forEach(addRow);
   TM.slots.forEach(s=>{if(s&&s.say)s.say.classList.remove('on')});
   const cb=TM.tagMe&&TM.tagMe.querySelector('.tmchat');if(cb)cb.classList.remove('un');
