@@ -592,8 +592,8 @@ document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>toast(b.dataset.t
 const veil=$('#veil'),sheetEl=$('#sheet');
 function shopOn(){const w=document.getElementById('shopWin');return !!w&&w.classList.contains('on')}
 function closeShop(){const w=document.getElementById('shopWin');if(!w||!w.classList.contains('on'))return;w.classList.remove('on');closePop();pv={};outfit()}
-function openSheet(h){closeShop();parkSize();sheetEl.dataset.v='';sheetEl.innerHTML=h;sheetEl.classList.add('on');veil.classList.add('on')}
-function closeSheet(){closePop();parkSize();sheetEl.dataset.v='';sheetEl.classList.remove('on');veil.classList.remove('on');pv={};tmp=null;tmpChar=null;outfit()}
+function openSheet(h){closeShop();parkSize();sheetEl.dataset.v='';veil.classList.remove('vclr');sheetEl.innerHTML=h;sheetEl.classList.add('on');veil.classList.add('on')}
+function closeSheet(){closePop();parkSize();sheetEl.dataset.v='';veil.classList.remove('vclr');sheetEl.classList.remove('on');veil.classList.remove('on');pv={};tmp=null;tmpChar=null;outfit()}
 veil.onclick=closeSheet;
 sheetEl.addEventListener('click',e=>{if(e.target.closest('[data-x]'))closeSheet()});
 async function rpc(n,a){const r=await sb.rpc(n,a);if(r.error)throw new Error(r.error.message);return r.data}
@@ -1242,9 +1242,32 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .pfrm{position:absolute;inset:calc(var(--frp) * -1);width:calc(100% + var(--frp) * 2);height:calc(100% + var(--frp) * 2);object-fit:contain;pointer-events:none;z-index:2}
 .title{display:none!important}
 .chip.cr{align-self:flex-start}
+
+/* ===== ป๊อปอัพเพื่อน: ล็อกตำแหน่งตามภาพ (กว้าง 455/720, สูง 800/1604, เริ่มที่ x190,y365) ===== */
+#sheet[data-v="friends"]{left:26.4%;right:auto;top:22.76%;bottom:auto;width:63.2%;height:49.9%;max-height:none;padding:0;border-radius:4px;border:3px solid #222;background:rgba(236,230,232,.88);transform:none!important;transition:none;overflow:hidden;touch-action:auto;animation:none;display:none}
+#sheet[data-v="friends"].on{display:block}
+#sheet[data-v="friends"] .f2{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;gap:0;align-items:stretch}
+#sheet[data-v="friends"] .f2c{display:flex;flex-direction:column;background:none;border-radius:0;padding:6px 6px 8px;max-height:none;overflow:hidden;min-height:0}
+#sheet[data-v="friends"] .f2c+.f2c{border-left:3px solid #222}
+#sheet[data-v="friends"] .fh{display:flex;align-items:center;gap:6px;min-height:34px;flex:none}
+#sheet[data-v="friends"] .fh .uim{width:30px;height:30px;flex:none}
+#sheet[data-v="friends"] .fh b{flex:1;text-align:center;font-size:12px}
+#sheet[data-v="friends"] .fcnt{text-align:center;font-size:11px;font-weight:700;margin:2px 0 4px;flex:none}
+#sheet[data-v="friends"] .flist{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#fff;border:3px solid #222;border-radius:3px;padding:4px}
+#sheet[data-v="friends"] .fsrch{display:flex;gap:0;flex:none;margin-bottom:4px;border:3px solid #222;border-radius:3px;background:#dcd8dc}
+#sheet[data-v="friends"] .fsrch input{flex:1;min-width:0;border:0;background:transparent;padding:5px 6px;font-size:12px;color:#0a84ff;font-weight:700;outline:0}
+#sheet[data-v="friends"] .fsrch span{flex:none;width:30px;display:flex;align-items:center;justify-content:center;border-left:2px solid #222;font-size:14px}
+#sheet[data-v="friends"] .frow2{display:flex;align-items:center;gap:4px;padding:3px;margin:0 0 4px;border:2px solid #222;border-radius:3px;background:#dcd8dc}
+#sheet[data-v="friends"] .frow2 .top2{flex:1;min-width:0}
+#sheet[data-v="friends"] .frow2 .acts{margin:0;flex:none;flex-wrap:nowrap}
+#sheet[data-v="friends"] .frow2 .btn{flex:none;padding:4px 6px;border-radius:2px;border:2px solid #222;background:#dcd8dc;color:#111}
+#sheet[data-v="friends"] .fx{position:absolute;top:-3px;right:-3px;z-index:6;width:28px;height:28px;border:3px solid #222;background:#fff;color:#ff1a1a;font-weight:900;font-size:16px;line-height:1;padding:0;border-radius:0}
+.veil.vclr{background:transparent!important;backdrop-filter:none!important}
+/* การ์ดโปรไฟล์ของเพื่อน: ตำแหน่งตามภาพ (x210,y633) */
+.pcw.fr .pcpanel{left:29.2%;top:39.5%}
 .pcw{position:absolute;inset:0;z-index:55;display:none}
 .pcw.on{display:block}
-.pcbg{position:absolute;inset:0;background:rgba(10,10,30,.22)}
+.pcbg{position:absolute;inset:0;background:transparent}
 .pcpanel{position:absolute;left:25.4%;top:20.8%;width:69.4%;aspect-ratio:575/511;container-type:inline-size;background:rgba(255,255,255,.58);border:3px solid rgba(255,255,255,.96);box-shadow:0 4px 18px rgba(0,0,0,.3);color:#111;animation:fpIn .2s ease-out}
 .pcpanel>*{position:absolute}
 .pcx{top:-34px;right:0;z-index:5;width:28px;height:28px;border:2px solid #333;background:#ff1a1a;color:#fff;font-weight:900;font-size:14px;line-height:1;padding:0;border-radius:4px}
@@ -1296,19 +1319,26 @@ function paintFriends(){
   const incH=inc.length?`<div class="fsec">คำขอเป็นเพื่อน (${inc.length})</div>`+inc.map(c=>fRow2(c,`<button class="btn gold" data-facc="${c.id}">รับ</button><button class="btn gh" data-fdec="${c.id}">ปฏิเสธ</button>`)).join(''):'';
   const frH=f.length?f.map(c=>fRow2(c,`<button class="btn gh pbtn" data-fprof="${esc(String(c.uid))}" aria-label="ดูโปรไฟล์">👤</button><button class="btn gold" data-finv="${esc(String(c.uid))}">เชิญ</button><button class="btn gh" data-frm="${esc(String(c.uid))}">ลบ</button>`,1)).join(''):(inc.length||out.length?'':`<div class="fempty"><div class="fbig">${fIc('🐾')}</div><b>ยังไม่มีเพื่อน</b><div class="mut">ค้นหาด้วย UID หรือชื่อที่ช่องด้านขวา</div></div>`);
   const outH=out.length?`<div class="fsec">ส่งคำขอแล้ว · รอตอบรับ</div>`+out.map(c=>fRow2(c,`<button class="btn gh" data-frm="${esc(String(c.uid))}">ยกเลิก</button>`)).join(''):'';
-  openSheet(`<h2>🤝 เพื่อน<button class="x" data-x>✕</button></h2>
+  const keep=sheetEl.dataset.v==='friends'&&sheetEl.classList.contains('on')&&document.getElementById('frIn');
+  const hadFocus=keep&&document.activeElement===document.getElementById('frIn');
+  openSheet(`<button class="fx" data-x aria-label="ปิด">✕</button>
   <div class="f2">
-    <div class="f2c"><h3>เพื่อนทั้งหมด <small>${f.length}/${FMAX}</small></h3>${incH}${frH}${outH}</div>
-    <div class="f2c"><h3>เพิ่มเพื่อนใหม่</h3>
-      <div class="fme"><span>UID ของคุณ</span><b>${myUid()}</b></div>
-      <input class="fld" id="frIn" placeholder="UID (8 หลัก) / ชื่อ" autocomplete="off" value="${esc(frQ)}" style="-webkit-user-select:text;user-select:text;caret-color:auto">
-      <div id="frRes"><p class="mut">พิมพ์ UID 8 หลัก หรือชื่ออย่างน้อย 2 ตัวอักษร</p></div>
+    <div class="f2c"><div class="fh">${fIc('🤝')}<b>เพื่อนทั้งหมด</b></div><div class="fcnt">${f.length}/${FMAX}</div>
+      <div class="flist">${incH}${frH}${outH}</div></div>
+    <div class="f2c"><div class="fh">${fIc('👋')}<b>เพิ่มเพื่อนใหม่</b></div>
+      <div class="fsrch"><input id="frIn" placeholder="UID / User" autocomplete="off" value="${esc(frQ)}" style="-webkit-user-select:text;user-select:text;caret-color:auto"><span>🔍</span></div>
+      <div class="flist" id="frRes"><p class="mut">UID ของคุณ <b>${myUid()}</b><br>พิมพ์ UID 8 หลัก หรือชื่ออย่างน้อย 2 ตัวอักษร</p></div>
     </div>
   </div>`);
+  sheetEl.dataset.v='friends';veil.classList.add('vclr');
+  if(hadFocus){const i=document.getElementById('frIn');if(i){i.focus();try{i.setSelectionRange(i.value.length,i.value.length)}catch(e){}}}
   if(frQ.length>=2)frSearch(frQ)}
 async function drawFriends(reload){
-  if(reload){frQ='';frSeq++;openSheet(`<h2>🤝 เพื่อน<button class="x" data-x>✕</button></h2><p class="mut">กำลังโหลด...</p>`);
-    try{FR=await rpc('cg_friend_list')}catch(e){toast(e.message||'โหลดรายชื่อเพื่อนไม่สำเร็จ',1);closeSheet();return}}
+  if(reload){frQ='';frSeq++;paintFriends();   /* เปิดป๊อปอัพทันที ไม่รอเซิร์ฟเวอร์ */
+    const my=frSeq;
+    try{const r=await Promise.race([rpc('cg_friend_list'),new Promise((_,j)=>setTimeout(()=>j(new Error('โหลดรายชื่อเพื่อนช้า ลองใหม่อีกครั้ง')),12000))]);
+      if(my!==frSeq||!sheetEl.classList.contains('on')||sheetEl.dataset.v!=='friends')return;FR=r||FR;}
+    catch(e){if(my===frSeq&&sheetEl.dataset.v==='friends')toast(e.message||'โหลดรายชื่อเพื่อนไม่สำเร็จ',1);return}}
   fdotAt=Date.now();const d=$('#fdot');if(d)d.classList.toggle('hidden',!(FR.incoming||[]).length);paintFriends()}
 const REL={self:'<button class="btn gh" disabled>คุณ</button>',friend:'<button class="btn gh" disabled>เป็นเพื่อนแล้ว</button>',sent:'<button class="btn gh" disabled>ส่งคำขอแล้ว</button>'};
 function paintFrRes(list,q){const box=$('#frRes');if(!box)return;
@@ -1375,7 +1405,7 @@ function outfitFor(e,rows){
   Object.keys(e).forEach(sl=>{if(['frame','banner','profile','character'].includes(sl)||!SLOTS[sl])return;const it=get(e[sl]);if(it&&fits(it,ch))list.push(withFx(it))});
   return{ch,list}}
 async function openProfileCard(uid){
-  const my=++PCT,self=!uid;
+  const my=++PCT,self=!uid;pcEl.classList.toggle('fr',!self);
   pcEl.innerHTML='<div class="pcbg" data-pcx></div>';pcEl.classList.add('on');
   let d;try{d=await rpc('cg_profile_card',self?{}:{p_uid:+uid})}catch(e){if(my!==PCT)return;closeProfileCard();toast((e&&e.message)||'โหลดโปรไฟล์ไม่สำเร็จ',1);return}
   if(my!==PCT||!d)return;
