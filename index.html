@@ -2198,6 +2198,7 @@ function layoutSlots(){
   if(TM.tagMe)placeTag(TM.tagMe,ME_SLOT);
   TM.slots.forEach((s,i)=>{if(!s)return;const g=geo(i);s.el.style.left=g.cx+'px';s.el.style.top=(g.feet-g.h)+'px';s.el.style.height=g.h+'px';placeTag(s.tag,i)})}
 window.addEventListener('resize',()=>layout(true));
+document.addEventListener('pointerdown',()=>document.querySelectorAll('audio[data-tm]').forEach(a=>{if(a.paused&&a.srcObject)a.play().catch(()=>{})}),true);
 
 /* ---------- ช่องตัวละคร / ป้ายชื่อ ---------- */
 function mkTag(me){const t=document.createElement('div');t.className='tmtag'+(me?' me':'');t.innerHTML='<b></b><button type="button" aria-label="ไมค์"></button>';app.appendChild(t);return t}
@@ -2241,13 +2242,13 @@ function send(to,k,d){try{TM.chan&&TM.chan.send({type:'broadcast',event:'sig',pa
 function closePeer(k){const o=TM.pc[k];if(!o)return;delete TM.pc[k];try{o.pc.onicecandidate=o.pc.ontrack=o.pc.onconnectionstatechange=null;o.pc.close()}catch(e){}if(o.audio){try{o.audio.srcObject=null;o.audio.remove()}catch(e){}}}
 function peer(k){
   if(TM.pc[k]||typeof RTCPeerConnection==='undefined')return TM.pc[k];
-  const pc=new RTCPeerConnection({iceServers:TM_ICE}),o={pc,q:[],audio:null,snd:null};TM.pc[k]=o;
-  const tr=pc.addTransceiver('audio',{direction:'sendrecv'});o.snd=tr.sender;if(TM.track)tr.sender.replaceTrack(TM.track).catch(()=>{});
+  const pc=new RTCPeerConnection({iceServers:TM_ICE}),o={pc,q:[],audio:null,snd:null},offerer=Number(myN())<Number(k);TM.pc[k]=o;
+  if(offerer){const tr=pc.addTransceiver('audio',{direction:'sendrecv'});o.snd=tr.sender;if(TM.track)tr.sender.replaceTrack(TM.track).catch(()=>{})}
   pc.onicecandidate=e=>{if(e.candidate)send(k,'ice',e.candidate.toJSON())};
-  pc.ontrack=e=>{if(!o.audio){o.audio=document.createElement('audio');o.audio.autoplay=true;o.audio.setAttribute('playsinline','');document.body.appendChild(o.audio)}
+  pc.ontrack=e=>{if(!o.audio){o.audio=document.createElement('audio');o.audio.dataset.tm='1';o.audio.autoplay=true;o.audio.setAttribute('playsinline','');document.body.appendChild(o.audio)}
     o.audio.srcObject=(e.streams&&e.streams[0])||new MediaStream([e.track]);o.audio.play().catch(()=>{})};
   pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed'){closePeer(k);setTimeout(()=>{if(TM.on&&TM.slots.some(s=>s&&s.k===k))peer(k)},2500)}};
-  if(Number(myN())<Number(k)){  /* ฝั่ง UID น้อยกว่าเป็นคนเสนอ (offer) กันชนกัน */
+  if(offerer){  /* ฝั่ง UID น้อยกว่าเป็นคนเสนอ (offer) กันชนกัน */
     pc.createOffer().then(d=>pc.setLocalDescription(d).then(()=>send(k,'offer',d.sdp))).catch(()=>{})}
   return o}
 async function onSig(p){
@@ -2255,7 +2256,11 @@ async function onSig(p){
   const from=String(p.from);let o=peer(from);if(!o)return;
   try{
     if(p.k==='offer'){if(o.pc.remoteDescription){closePeer(from);o=peer(from)}
-      await o.pc.setRemoteDescription({type:'offer',sdp:p.d});o.q.splice(0).forEach(c=>o.pc.addIceCandidate(c).catch(()=>{}));
+      await o.pc.setRemoteDescription({type:'offer',sdp:p.d});
+      /* ฝั่งตอบรับ: ใช้ transceiver ที่เกิดจาก offer แล้วเปิดให้ส่งเสียงกลับด้วย (ไม่งั้นคำตอบเป็น recvonly = เขาไม่ได้ยินเรา/เราไม่ได้ส่ง) */
+      const tr=o.pc.getTransceivers().find(t=>t.receiver&&t.receiver.track&&t.receiver.track.kind==='audio');
+      if(tr){tr.direction='sendrecv';o.snd=tr.sender;if(TM.track)tr.sender.replaceTrack(TM.track).catch(()=>{})}
+      o.q.splice(0).forEach(c=>o.pc.addIceCandidate(c).catch(()=>{}));
       const a=await o.pc.createAnswer();await o.pc.setLocalDescription(a);send(from,'answer',a.sdp)}
     else if(p.k==='answer'){if(o.pc.signalingState==='have-local-offer'){await o.pc.setRemoteDescription({type:'answer',sdp:p.d});o.q.splice(0).forEach(c=>o.pc.addIceCandidate(c).catch(()=>{}))}}
     else if(p.k==='ice'){if(o.pc.remoteDescription)await o.pc.addIceCandidate(p.d).catch(()=>{});else o.q.push(p.d)}
