@@ -1298,7 +1298,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .pct{left:67%;top:38.9%;width:30.4%;height:55.2%}
 .pctime{font-size:3.6cqw;font-weight:800;margin:1.6cqw 0 .6cqw;color:#2c2c6c;line-height:1.25}
 .pcnote{font-size:2.3cqw;color:#444;font-weight:500;line-height:1.3}
-.pced{top:calc(100% + 10px);left:50%;transform:translateX(-50%);border:2px solid #333;background:#ffe600;color:#16162a;border-radius:6px;padding:5px 14px;font:inherit;font-size:12px;font-weight:700;white-space:nowrap}
+.pced{top:calc(100% + 10px);left:50%;transform:translateX(-50%);border:2px solid #fff;background:#ffe600;color:#16162a;border-radius:999px;box-shadow:0 3px 10px rgba(0,0,0,.3);padding:7px 18px;font:inherit;font-size:12px;font-weight:700;white-space:nowrap}
 .fpop{position:absolute;right:8px;bottom:calc(150px + env(safe-area-inset-bottom,0px));z-index:50;width:196px;background:#fff;border:2px solid #000;border-radius:6px;padding:7px 8px;box-shadow:0 4px 14px rgba(0,0,0,.35);display:none;color:#111;animation:fpIn .22s ease-out}
 .fpop.on{display:block}
 @keyframes fpIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
@@ -1415,7 +1415,14 @@ function outfitFor(e,rows){
 async function openProfileCard(uid){
   const my=++PCT,self=!uid;pcEl.classList.toggle('fr',!self);
   pcEl.innerHTML='<div class="pcbg" data-pcx></div>';pcEl.classList.add('on');
-  let d;try{d=await rpc('cg_profile_card',self?{}:{p_uid:+uid})}catch(e){if(my!==PCT)return;closeProfileCard();toast((e&&e.message)||'โหลดโปรไฟล์ไม่สำเร็จ',1);return}
+  /* แสดงการ์ดทันทีด้วยข้อมูลในเครื่อง (ไม่ต้องรอเซิร์ฟเวอร์) แล้วค่อยอัปเดตเมื่อข้อมูลจริงมา */
+  let base;
+  try{
+    if(self){const e=eff(),w=who();base={name:w.nm+(w.gm?' [GM]':''),xp:XP||0,equipped:{frame:byId(+e.frame),banner:byId(+e.banner),profile:byId(+e.profile)},worn:e,items:[],stats:{},screen_sec:0,av:w.av,loading:1}}
+    else{const f=[].concat(FR.friends||[],FR.incoming||[],FR.outgoing||[]).find(c=>String(c.uid)===String(uid))||{};base={name:f.name||'...',xp:0,equipped:{},worn:{},items:[],stats:{},screen_sec:0,av:f.av||'',loading:1}}
+    paintProfileCard(base,self)}catch(e){}
+  let d;try{d=await Promise.race([rpc('cg_profile_card',self?{}:{p_uid:+uid}),new Promise((_,j)=>setTimeout(()=>j(new Error('โหลดโปรไฟล์ช้า')),15000))])}
+  catch(e){if(my!==PCT)return;toast((e&&e.message)||'โหลดโปรไฟล์ไม่สำเร็จ',1);return}
   if(my!==PCT||!d)return;
   if(self)d.xp=Math.max(+d.xp||0,XP||0);
   paintProfileCard(d,self)}
@@ -1434,7 +1441,8 @@ function paintProfileCard(d,self){
     ${g.gm?'<i class="pcgm">GM</i>':''}
     <div class="pcb pcs"><h4>Status</h4>${bars}<div style="margin-top:.4cqw;font-size:2.2cqw">ฆ่ามอน <b>${(+st.kills||0).toLocaleString('en-US')}</b></div>${tt?`<div style="color:#444">${esc(tt[1])}</div>`:''}</div>
     <div class="pcch">${lob}</div>
-    <div class="pcb pct"><h4>สถิติเวลาที่เอาตัวละครขึ้นจอ</h4><div class="pctime">${fmtDur(d.screen_sec)}</div><div class="pcnote">นับตอนปล่อยตัวละครลงจอ</div></div>
+    <div class="pcb pct"><h4>สถิติเวลาที่เอาตัวละครขึ้นจอ</h4><div class="pctime">${d.loading?'กำลังโหลด...':fmtDur(d.screen_sec)}</div><div class="pcnote">นับตอนปล่อยตัวละครลงจอ</div></div>
+    ${self?'<button class="pced" data-pcedit>✏️ แก้ไขชื่อ / ไอคอน</button>':''}
   </div>`;
   const box=pcEl.querySelector('.pcch');box.appendChild(pcChEl);
   const o=outfitFor(d.worn||{},d.items);PCH.setChar(o.ch);PCH.setOutfit(o.list);
