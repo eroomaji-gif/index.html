@@ -844,8 +844,8 @@ function lcSave(){try{
   if(OVL&&!ovl.on)ovlStart()}catch(e){}})();
 const lines=['สวัสดี!','เล่นด้วยกันไหม','จั๊กจี้!','พร้อมแล้ว'];let sayT;
 const petW=()=>PET_BASE*S.scale/100,petH=()=>petW()/pet.ar();
-function sndPlay(ch,k){try{const m=ch.snd&&ch.snd(),a=m&&m[k];if(!a||!a.src.length)return;const o=new Audio(a.src[Math.random()*a.src.length|0]);o.volume=a.vol;o.play().catch(()=>{})}catch(e){}}
-function tap(ch,withSay){sndPlay(ch,'tap');if(ch===main)questEvent('taps');ch.c.vy=-140;ch.c.hv+=(Math.random()-.5)*90;ch.c.kick=1;if(withSay){const L=(ch.lines&&ch.lines())||lines;say.textContent=L[Math.random()*L.length|0];say.classList.add('on');clearTimeout(sayT);sayT=setTimeout(()=>say.classList.remove('on'),1500)}}
+function sndPlay(ch,k){try{const m=ch.snd&&ch.snd(),a=m&&m[k];if(!a||!a.src.length)return;if(ch===main&&window.__tmAct)window.__tmAct({t:'snd',k});const o=new Audio(a.src[Math.random()*a.src.length|0]);o.volume=a.vol;o.play().catch(()=>{})}catch(e){}}
+function tap(ch,withSay){sndPlay(ch,'tap');if(ch===main&&window.__tmAct)window.__tmAct({t:'bounce'});if(ch===main)questEvent('taps');ch.c.vy=-140;ch.c.hv+=(Math.random()-.5)*90;ch.c.kick=1;if(withSay){const L=(ch.lines&&ch.lines())||lines;say.textContent=L[Math.random()*L.length|0];say.classList.add('on');clearTimeout(sayT);sayT=setTimeout(()=>say.classList.remove('on'),1500)}}
 function bindDrag(el,ch,moveFn,canDrag){
   let on=false,px=0,py=0,pt=0,mv=0,hT=0,lg=0;
   el.addEventListener('pointerdown',e=>{clearTimeout(hT);hT=setTimeout(()=>{if(on&&mv<10)sndPlay(ch,'hold')},700);ch.c.tp={x:e.clientX,y:e.clientY};on=true;mv=0;px=e.clientX;py=e.clientY;pt=performance.now();e.stopPropagation();el.setPointerCapture(e.pointerId);ch.c.drag=canDrag();if(ch.c.drag)ch.grab(e.clientX,e.clientY)});
@@ -2223,6 +2223,35 @@ async function dress(s,m){
   s.ch.setChar(ch);s.ch.setOutfit(list)}
 function updSlot(s,m){paintTag(s.tag,m,!!m.mic);dress(s,m)}
 
+/* ---------- ท่าทาง/เสียงของเพื่อนในทีม (broadcast event 'act') ----------
+   ส่ง: {from, b:1 เด้ง, s:'tap'|'hold'|'drag' เสียง, e:'jump'|'spin'|'shake'|'wave'|'hug' ท่าจากวงล้อ}
+   รวมหลายอย่างที่เกิดพร้อมกัน (เช่น กดแล้วเด้ง+เสียง) เป็น 1 ข้อความ และจำกัดความถี่ไม่ให้เกินโควตา Realtime */
+const OUT={};let outT=0,outLast=0;
+window.__tmAct=function(d){
+  if(!TM.on||!TM.chan)return;
+  if(d.t==='snd')OUT.s=d.k;else if(d.t==='bounce')OUT.b=1;else if(d.t==='emote')OUT.e=d.a;
+  if(outT)return;
+  outT=setTimeout(()=>{outT=0;const p={...OUT};for(const k in OUT)delete OUT[k];
+    const n=performance.now();if(!p.e&&n-outLast<90)return;outLast=n;
+    try{TM.chan&&TM.chan.send({type:'broadcast',event:'act',payload:{from:String(myN()),...p}})}catch(e){}},0)};
+function playEmote(s,a){
+  const c=s.ch.c,box=s.el,A=(kf,ms,it=1)=>{try{box.animate(kf,{duration:ms,iterations:it,easing:'ease-in-out'})}catch(e){}};
+  if(a==='jump')A([{translate:'0 0'},{translate:'0 -10%',offset:.4},{translate:'0 0',offset:.65},{translate:'0 -4%',offset:.82},{translate:'0 0'}],800);
+  else if(a==='spin')A([{rotate:'y 0deg'},{rotate:'y 360deg'}],800);
+  else if(a==='shake')A([{translate:'0 0'},{translate:'-4% 0'},{translate:'4% 0'},{translate:'0 0'}],150,6);
+  else if(a==='wave'){c.vy=-120;c.hv+=70}
+  else if(a==='hug'){
+    if(!s.hw)s.hw={drag:c.drag,gx:c.gx,gy:c.gy};
+    c.drag=true;c.gx=50;c.gy=45;c.kick=1;clearTimeout(s.hugT);
+    s.hugT=setTimeout(()=>{if(s.hw){c.drag=s.hw.drag;c.gx=s.hw.gx;c.gy=s.hw.gy;s.hw=null}},950)}}
+function onAct(p){
+  if(!TM.on||!p)return;
+  const s=TM.slots.find(x=>x&&x.k===String(p.from));if(!s)return;
+  const c=s.ch.c;
+  if(p.s){try{sndPlay(s.ch,String(p.s))}catch(e){}}
+  if(p.b){c.vy=-140;c.hv+=(Math.random()-.5)*90;c.kick=1}
+  if(p.e)playEmote(s,String(p.e))}
+
 /* ---------- ห้องทีม (Realtime) ---------- */
 function sync(){
   if(!TM.on||!TM.chan)return;
@@ -2284,7 +2313,7 @@ function tmEnter(team){
   TM.tagMe=mkTag(true);layout(false);paintMe();TM.tagMe.querySelector('button').onclick=tmMic;
   setTimeout(()=>{if(TM.tagMe)TM.tagMe.classList.add('on')},750);
   const ch=sb.channel('team:'+TM.team,{config:{presence:{key:String(myN())},broadcast:{self:false}}});TM.chan=ch;
-  ch.on('presence',{event:'sync'},sync).on('broadcast',{event:'sig'},({payload})=>onSig(payload))
+  ch.on('presence',{event:'sync'},sync).on('broadcast',{event:'sig'},({payload})=>onSig(payload)).on('broadcast',{event:'act'},({payload})=>onAct(payload))
     .subscribe(st=>{if(st==='SUBSCRIBED'&&TM.chan===ch)track()});
   clearInterval(TM.watch);TM.watch=setInterval(()=>{if(!TM.on)return;const m=tmMeta();if(JSON.stringify({...m,ts:0})!==TM.sig)track()},2500)}
 function tmLeave(){
@@ -2523,7 +2552,8 @@ function pickWeapon(j){
 <script>
 /* เชื่อมวงล้อคำสั่ง → ตัวนับเควส (อีโมท / กอด) */
 (()=>{const W=window.WheelAPI;if(!W)return;const prev=W.onEmote;
-  W.onEmote=k=>{try{prev&&prev(k)}catch(e){}try{questEvent(k==='hug'?'hugs':'emotes')}catch(e){}}})();
+  W.onEmote=k=>{try{prev&&prev(k)}catch(e){}try{questEvent(k==='hug'?'hugs':'emotes')}catch(e){}
+    try{const a=k==='hug'?'hug':(W.data.emotes[k]||{}).a;if(a&&window.__tmAct)window.__tmAct({t:'emote',a})}catch(e){}}})();
 </script>
   <script>
 /* บัตรเปลี่ยนชื่อ: อัปโหลดในแอดมิน + ขายในร้าน + แจกจากเควส */
