@@ -195,15 +195,14 @@ textarea.fld{min-height:96px;resize:vertical;font-family:ui-monospace,Menlo,Cons
 #lp{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;background:#020617;font-family:"Prompt","Noto Sans Thai",system-ui,sans-serif;overflow:hidden;color:#1e293b}
 #lp .bg{position:absolute;inset:0;background:#020617}
 #lp .bg canvas,#lp .bg video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-#lp .bg video{transition:opacity .7s}
+#lp .bg video{opacity:0;transition:opacity .7s}
+#lp .bg video.on{opacity:1}
 #lp .bg video.off{opacity:0}
 #lp .shade{position:absolute;inset:0;background:linear-gradient(to bottom,rgba(2,6,23,.45),rgba(2,6,23,.25),rgba(2,6,23,.65));pointer-events:none}
 #lp .tools{position:absolute;top:max(14px,env(safe-area-inset-top));right:14px;z-index:3}
 #lp .tb{width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,.15);background:rgba(0,0,0,.4);color:#fff;font-size:15px;line-height:1;cursor:pointer;backdrop-filter:blur(8px)}
 #lp .card{position:relative;z-index:2;width:100%;max-width:310px;background:#fff;border-radius:24px;padding:22px;box-shadow:0 25px 60px -15px rgba(15,23,42,.35),0 4px 20px -2px rgba(15,23,42,.1);animation:lpIn .3s ease-out}
 #lp main.card,#lp .tools{transition:opacity .4s}
-#lp.lpwait main.card,#lp.lpwait .tools{opacity:0;pointer-events:none}
-#lp.lpwait::after{content:"";position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;border:4px solid rgba(255,255,255,.25);border-top-color:#fff;animation:lpSp 1s linear infinite;z-index:4}
 @keyframes lpIn{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}
 #lp .logo{width:48px;height:48px;margin:0 auto 10px;border-radius:16px;background:linear-gradient(135deg,#4f46e5,#2563eb,#38bdf8);display:flex;align-items:center;justify-content:center;color:#fff;font-size:22px;box-shadow:0 6px 16px rgba(79,70,229,.3)}
 #lp h1{font-size:18px;font-weight:700;text-align:center;color:#1e293b}
@@ -253,7 +252,13 @@ textarea.fld{min-height:96px;resize:vertical;font-family:ui-monospace,Menlo,Cons
   <div class="bg">
     <canvas id="lpCanvas"></canvas>
     <video id="lpVideo" autoplay muted loop playsinline preload="auto"></video>
-    <script>try{var _c=localStorage.getItem("lp_bg");if(_c&&/\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/i.test(_c))document.getElementById("lpVideo").src=_c}catch(e){}</script>
+    <script>window.bgSrc=function(v,u,key){var done=0;
+function shot(){try{if(!key||localStorage.getItem("posteru_"+key)===u||!v.videoWidth)return;var w=480,h=Math.round(w*v.videoHeight/v.videoWidth),c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(v,0,0,w,h);localStorage.setItem("poster_"+key,c.toDataURL("image/jpeg",.6));localStorage.setItem("posteru_"+key,u)}catch(e){}}
+function plain(){if(done)return;done=1;v.src=u;try{fetch(u,{mode:"cors"}).then(function(r){if(r.ok)return caches.open("bgv").then(function(c){return c.put(u,r)})}).catch(function(){})}catch(e){}}
+if(!window.caches){plain();return}
+caches.open("bgv").then(function(c){return c.match(u)}).then(function(m){return m?m.blob():null}).then(function(b){if(b){done=1;v.addEventListener("loadeddata",shot,{once:true});v.src=URL.createObjectURL(b)}else plain()}).catch(plain)};
+try{var _bg=document.currentScript.parentNode,_lu=localStorage.getItem("lp_bg"),_pp=localStorage.getItem("poster_lp");if(_pp&&_lu&&localStorage.getItem("posteru_lp")===_lu)_bg.style.background="#020617 url("+_pp+") center/cover no-repeat"}catch(e){}
+try{var _c=localStorage.getItem("lp_bg");if(_c&&/\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/i.test(_c)){var _v=document.getElementById("lpVideo");_v.dataset.u=_c;bgSrc(_v,_c,"lp")}}catch(e){}</script>
     <div class="shade"></div>
   </div>
   <div class="tools"><button class="tb" id="lpMute" aria-label="เปิด/ปิดเสียงวิดีโอ">🔇</button></div>
@@ -813,7 +818,7 @@ function makeChar(box){
 const main=makeChar($('#main')),pet=makeChar($('#pet')),petEl=$('#pet'),mb=$('#main'),say=$('#say');
 main.setChar(DEFAULT_DEF);pet.setChar(DEFAULT_DEF);
 /* ===== แคชตัวละครล่าสุด: เปิดแอป/ปล่อยลงหน้าจอแล้วเห็นตัวที่ใช้อยู่ทันที ไม่ต้องเห็นตัวเริ่มต้นก่อนแล้วค่อยเปลี่ยนร่าง ===== */
-document.head.insertAdjacentHTML('beforeend','<style>.cboot #main,.cboot #pet,.cboot #say{visibility:hidden!important}.cboot:not(.ovl) .stage::after{content:"";position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;border:5px solid rgba(255,255,255,.35);border-top-color:#fff;animation:cspin .9s linear infinite}@keyframes cspin{to{transform:rotate(360deg)}}</style>');
+document.head.insertAdjacentHTML('beforeend','<style>.cboot #main,.cboot #pet,.cboot #say{visibility:hidden!important}</style>');
 document.documentElement.classList.add('cboot');
 let charShown=false,lcLoaded=false,lcSig='';
 const showChars=()=>{if(charShown)return;charShown=true;document.documentElement.classList.remove('cboot')};
@@ -1959,10 +1964,10 @@ const POPUP=(()=>{try{return!!window.opener&&window.opener!==window&&Date.now()-
 /* พื้นหลัง: วิดีโอที่แอดมินอัปโหลด (ตาราง app_settings) → ถ้าไม่มี/เล่นไม่ได้ใช้ค่าเริ่มต้น → แอนิเมชันสำรอง */
 function lpBgOk(){LP.classList.remove('lpwait')}
 setTimeout(lpBgOk,6000);   /* กันค้าง: ถ้าโหลดไม่ทันใน 6 วิ ก็เปิดหน้าตามปกติ */
-{const v=$('#lpVideo');['loadeddata','canplay','error'].forEach(ev=>v.addEventListener(ev,lpBgOk));if(v.readyState>=2)lpBgOk()}
+{const v=$('#lpVideo');['loadeddata','canplay','error'].forEach(ev=>v.addEventListener(ev,lpBgOk));['loadeddata','canplay','playing'].forEach(ev=>v.addEventListener(ev,()=>v.classList.add('on')));if(v.readyState>=2){lpBgOk();v.classList.add('on')}}
 function lpSetVideo(u){const v=$('#lpVideo');let im=$('#lpImg');
   try{localStorage.setItem('lp_bg',u)}catch(e){}
-  if(isVid(u)){if(im)im.remove();v.classList.remove('off');if(v.getAttribute('src')!==u){v.src=u;v.load()}v.play().catch(()=>{});if(v.readyState>=2)lpBgOk()}
+  if(isVid(u)){if(im)im.remove();v.classList.remove('off');if(v.dataset.u!==u){v.dataset.u=u;bgSrc(v,u,'lp')}v.play().catch(()=>{});if(v.readyState>=2)lpBgOk()}
   else{v.classList.add('off');v.removeAttribute('src');
     if(!im){im=document.createElement('img');im.id='lpImg';im.alt='';im.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover';im.onload=im.onerror=lpBgOk;v.parentNode.appendChild(im)}
     if(im.getAttribute('src')!==u)im.src=u;if(im.complete)lpBgOk()}}
@@ -2055,7 +2060,8 @@ let UI={};try{UI=JSON.parse(localStorage.getItem('ui_cache')||'{}')||{}}catch(e)
 function isVid(u){return /\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/i.test(u||'')}
 function uiMedia(u,c){return isVid(u)?`<video class="${c||''}" src="${esc(u)}" autoplay loop muted playsinline preload="auto"></video>`:`<img class="${c||''}" src="${esc(u)}" alt="" draggable="false">`}
 document.head.insertAdjacentHTML('beforeend',`<style>
-#uiBg{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+#uiBg{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;background:#020617}
+#uiBg video{opacity:0;transition:opacity .5s}#uiBg video.on{opacity:1}
 #uiBg img,#uiBg video{width:100%;height:100%;object-fit:cover;display:block}
 .app.ubg .dome,.app.ubg .floor{display:none}
 .uim{display:inline-block;width:1.3em;height:1.3em;vertical-align:-.25em;line-height:0}
@@ -2068,7 +2074,10 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 function uiApply(){
   const ap=$('#app');let bg=$('#uiBg');
   if(UI.lobby){if(!bg){bg=document.createElement('div');bg.id='uiBg';ap.insertBefore(bg,ap.firstChild)}
-    if(bg.dataset.u!==UI.lobby){bg.dataset.u=UI.lobby;bg.innerHTML=uiMedia(UI.lobby)}ap.classList.add('ubg')}
+    if(bg.dataset.u!==UI.lobby){bg.dataset.u=UI.lobby;
+      try{const pp=localStorage.getItem('poster_lobby');bg.style.background=(pp&&localStorage.getItem('posteru_lobby')===UI.lobby)?'#020617 url('+pp+') center/cover no-repeat':'#020617'}catch(e){}
+      if(isVid(UI.lobby)){bg.innerHTML='<video autoplay loop muted playsinline preload="auto"></video>';const bv=bg.querySelector('video');const on=()=>bv.classList.add('on');['loadeddata','canplay','playing'].forEach(ev=>bv.addEventListener(ev,on));bgSrc(bv,UI.lobby,'lobby')}
+      else bg.innerHTML=uiMedia(UI.lobby)}ap.classList.add('ubg')}
   else{if(bg)bg.remove();ap.classList.remove('ubg')}
   document.querySelectorAll('.gem').forEach(g=>{
     if(UI.gem){if(g.dataset.u!==UI.gem){g.dataset.u=UI.gem;g.innerHTML=uiMedia(UI.gem);g.classList.add('ugem')}}
