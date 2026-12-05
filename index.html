@@ -853,7 +853,7 @@ function bindDrag(el,ch,moveFn,canDrag){
     if(canDrag()){moveFn(dx,dy,d);ch.pull(dx/d,dy/d)}mv+=Math.abs(dx)+Math.abs(dy);if(mv>14&&n-lg>900){lg=n;sndPlay(ch,'drag')}px=e.clientX;py=e.clientY;pt=n});
   const up=()=>{ch.c.tp=null;clearTimeout(hT);if(!on)return;on=false;ch.c.drag=false;ch.c.ex=0;if(mv<8)tap(ch,ch===main)};
   el.addEventListener('pointerup',up);el.addEventListener('pointercancel',()=>{on=false;ch.c.drag=false;ch.c.tp=null})}
-bindDrag(mb,main,(dx,dy,d)=>{const r=mb.getBoundingClientRect(),w=r.width,h=r.height;main.c.x+=dx/w*100;main.c.y+=dy/h*100;main.c.vx=main.c.vx*.5+dx/d/w*100*.5;main.c.vy=main.c.vy*.5+dy/d/h*100*.5},()=>!S.locked);
+bindDrag(mb,main,(dx,dy,d)=>{const r=mb.getBoundingClientRect(),w=r.width,h=r.height;main.c.x+=dx/w*100;main.c.y+=dy/h*100;main.c.vx=main.c.vx*.5+dx/d/w*100*.5;main.c.vy=main.c.vy*.5+dy/d/h*100*.5},()=>!S.locked&&!window.__tmOn);
 const pos={x:20,y:300,tx:20,ty:300,wait:0};
 bindDrag(petEl,pet,(dx,dy,d)=>{pos.x=clamp(pos.x+dx,0,Math.max(0,app.clientWidth-petW()));pos.y=clamp(pos.y+dy,80,Math.max(80,app.clientHeight-petH()));pos.tx=pos.x;pos.ty=pos.y;pet.c.ex=pet.c.ex*.5+dx/d/petW()*100*.5},()=>true);
 const PTR={x:0,y:0,d:0};
@@ -899,7 +899,7 @@ function walk(dt){if(!out||pet.c.drag||window.__wheelOpen)return;const dx=pos.tx
 let last=performance.now();
 (function loop(n){requestAnimationFrame(loop);const dt=(n-last)/1000;last=n;
   if(PTR.d){PTR.d=0;main.look(PTR.x,PTR.y);if(!pet.c.mv)pet.look(PTR.x,PTR.y)}
-  if(OVL){if(ovl.on){ovlWalk(dt);pet.frame(n/1000,dt)}return}main.frame(n/1000,dt);if(popLive)popCh.frame(n/1000,dt);if(window.__pcf)window.__pcf(n/1000,dt);
+  if(OVL){if(ovl.on){ovlWalk(dt);pet.frame(n/1000,dt)}return}main.frame(n/1000,dt);if(popLive)popCh.frame(n/1000,dt);if(window.__pcf)window.__pcf(n/1000,dt);if(window.__tmf)window.__tmf(n/1000,dt);
   if((out&&!nativeOn())||prev){if(out)walk(dt);petEl.style.transform=`translate(${pos.x}px,${pos.y}px)`;pet.frame(n/1000,dt)}})(last);
 
 /* ===== ขนาดตัวเล็ก (หน้าจอหลัก) / ล็อกตัวละครในล็อบบี้ — บันทึกที่ Supabase ===== */
@@ -1427,7 +1427,7 @@ const frClick=e=>{
   if(e.target.closest('[data-fsug]')){SUG=null;frQ='';const i=$('#frIn');if(i)i.value='';paintSuggest();return}
   if(e.target.closest('[data-fadd]'))return openFrAdd();if(e.target.closest('[data-fadx]'))return closeFrAdd();
   const t=e.target.closest('[data-finv],[data-fprof],[data-freq],[data-facc],[data-fdec],[data-frm]');if(!t)return;const d=t.dataset;
-  if(d.finv)return toast('ระบบเชิญยังไม่เปิดใช้งาน');
+  if(d.finv)return window.tmInvite?tmInvite(d.finv):toast('ระบบเชิญยังไม่พร้อม');
   if(d.fprof)return openProfileCard(d.fprof);
   if(d.freq)return guard(async()=>{const r=await rpc('cg_friend_request',{p_uid:+d.freq});toast(r&&r.status==='accepted'?'เป็นเพื่อนกันแล้ว 🎉':'ส่งคำขอเป็นเพื่อนแล้ว');FR=await rpc('cg_friend_list');paintFriends()});
   if(d.facc||d.fdec)return guard(async()=>{await rpc('cg_friend_respond',{p_id:+(d.facc||d.fdec),p_accept:!!d.facc});FR=await rpc('cg_friend_list');toast(d.facc?'รับเป็นเพื่อนแล้ว':'ปฏิเสธแล้ว');drawFriends()});
@@ -2044,7 +2044,7 @@ $('#lpRst').onclick=async()=>{if(!isAdmin)return;try{await uiReset('login');lpMs
 
 /* เข้าเกม */
 async function enterGame(){
-  if(entered)return;entered=true;LP.classList.add('hidden');app.classList.remove('hidden');profile();setTimeout(()=>{try{pcPrefetch()}catch(e){}},500);
+  if(entered)return;entered=true;LP.classList.add('hidden');app.classList.remove('hidden');profile();setTimeout(()=>{try{window.tmInit&&tmInit()}catch(e){}},1500);setTimeout(()=>{try{pcPrefetch()}catch(e){}},500);
   try{$('#bA').classList.toggle('hidden',!isAdmin);await load();if(OVL)ovlStart();else if(nativeOn()&&window.Android.isOverlayOn&&window.Android.isOverlayOn())setOut(true,true)}catch(e){toast(e.message,1);showChars()}
   let tk=0;setInterval(()=>{if(document.hidden||sheetEl.classList.contains('on')||shopOn()||Q.n||prefT)return;(++tk%10===0?load():refreshState()).catch(()=>{})},30000)}
 $('#lpEnter').onclick=enterGame;
@@ -2138,6 +2138,175 @@ if(!OVL)uiApply();
   let s=null;try{s=(await sb.auth.getSession()).data.session}catch(e){}
   if(s){await lpSession(s);if(OVL)await enterGame()}})();
 
+</script>
+<script>
+/* ===== ระบบทีม: ล็อบบี้ 4 ช่อง + ไมค์คุยเรียลไทม์ + เชิญเพื่อน =====
+   - ไม่ต้องสร้างตารางใหม่: ใช้ Supabase Realtime (presence + broadcast)
+   - ห้องทีม = ช่อง "team:<UID ของคนตั้งทีม>" · คำเชิญส่งผ่านช่องส่วนตัว "inv:<UID ผู้รับ>" (ผู้รับต้องออนไลน์อยู่)
+   - เสียง = WebRTC ต่อตรงทุกคน (สูงสุด 4 คน) โดยใช้ช่องทีมส่งสัญญาณ
+   - ใส่เซิร์ฟเวอร์ TURN เพิ่มที่ TM_ICE ถ้าบางเครือข่ายคุยกันไม่ติด */
+(()=>{
+if(typeof OVL!=='undefined'&&OVL)return;
+const TM_ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}];
+const TM_MAX=4,ME_SLOT=1,OTHER_SLOTS=[0,2,3];
+/* ตำแหน่งช่อง (สัดส่วนของจอแนวนอน): x=กึ่งกลาง, y=เท้า, h=ความสูงตัวละคร · ช่อง 1 (ใหญ่) คือของเราเสมอ */
+const GEO=[{x:.243,y:.75,h:.60},{x:.437,y:.86,h:.78},{x:.636,y:.757,h:.61},{x:.798,y:.688,h:.53}];
+const IC_ON='<svg viewBox="0 0 24 24" width="22" height="22"><path fill="#16a34a" d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>';
+const IC_OFF='<svg viewBox="0 0 24 24" width="22" height="22"><path fill="#dc2626" d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/><path d="M4 4l16 16" stroke="#dc2626" stroke-width="2.6" stroke-linecap="round"/></svg>';
+document.head.insertAdjacentHTML('beforeend',`<style>
+.tmslot{position:absolute;z-index:4;pointer-events:none;opacity:0;transition:opacity .45s,transform .45s;transform:translate(-50%,24px)}
+.tmslot.on{opacity:1;transform:translate(-50%,0)}
+.tmtag{position:absolute;z-index:5;display:flex;align-items:center;gap:6px;height:34px;min-width:132px;max-width:210px;padding:0 4px 0 10px;background:#fff;border:2px solid #000;border-radius:6px;transform:translateX(-50%);opacity:0;transition:opacity .5s;pointer-events:none;box-sizing:border-box}
+.tmtag.on{opacity:1}
+.tmtag b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:600;color:#1e293b}
+.tmtag b i{font-style:normal;color:#d97706;margin-left:3px}
+.tmtag button{flex:none;width:28px;height:28px;border:0;background:none;padding:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.tmtag.me button{pointer-events:auto;cursor:pointer}
+.tmtag.me button:active{transform:scale(.88)}
+</style>`);
+const TM={on:false,team:null,chan:null,ts:0,mic:false,stream:null,track:null,pc:{},slots:[null,null,null,null],tagMe:null,sig:'',inv:null,watch:0,fr:0};
+const myN=()=>{const id=String((U&&U.id)||jwt().sub||'');return id?parseInt(id.replace(/-/g,'').slice(0,8),16)%90000000+10000000:0};
+const nameOf=m=>esc(m.nm||'?')+(m.gm?'<i>[GM]</i>':'');
+const homeBtn=document.querySelector('.nav button:first-child'),teamBtn=document.querySelector('.nav button[data-t="ทีม"]');
+
+/* ---------- เรขาคณิต ---------- */
+function geo(i){const W=app.clientWidth,H=app.clientHeight,k=Math.min(1,(W/H)/(1604/720)),g=GEO[i];return{cx:W*g.x,feet:H*g.y,h:H*g.h*k}}
+function placeTag(tag,i){const g=geo(i);tag.style.left=g.cx+'px';tag.style.top=(g.feet+6)+'px'}
+function placeMain(on,instant){
+  const el=mb;
+  if(!on){el.style.transition='transform .8s cubic-bezier(.4,0,.2,1),opacity .3s,filter .3s';el.style.transform='';setTimeout(()=>{if(!TM.on)el.style.transition=''},900);return}
+  el.style.transition='none';el.style.transform='none';
+  const r=el.getBoundingClientRect(),a=app.getBoundingClientRect(),g=geo(ME_SLOT);
+  if(!r.height)return;
+  const dx=a.left+g.cx-(r.left+r.width/2),dy=a.top+g.feet-r.bottom,s=g.h/r.height,f=`translate(${dx}px,${dy}px) scale(${s})`;
+  if(instant){el.style.transform=f;return}
+  void el.offsetWidth;
+  el.style.transition='transform .8s cubic-bezier(.4,0,.2,1),opacity .3s,filter .3s';el.style.transform=f}
+function layout(instant){if(!TM.on)return;placeMain(true,instant);layoutSlots()}
+function layoutSlots(){
+  if(!TM.on)return;
+  if(TM.tagMe)placeTag(TM.tagMe,ME_SLOT);
+  TM.slots.forEach((s,i)=>{if(!s)return;const g=geo(i);s.el.style.left=g.cx+'px';s.el.style.top=(g.feet-g.h)+'px';s.el.style.height=g.h+'px';placeTag(s.tag,i)})}
+window.addEventListener('resize',()=>layout(true));
+
+/* ---------- ช่องตัวละคร / ป้ายชื่อ ---------- */
+function mkTag(me){const t=document.createElement('div');t.className='tmtag'+(me?' me':'');t.innerHTML='<b></b><button type="button" aria-label="ไมค์"></button>';app.appendChild(t);return t}
+function paintTag(tag,m,mic){tag.querySelector('b').innerHTML=nameOf(m);tag.querySelector('button').innerHTML=mic?IC_ON:IC_OFF}
+function tmMeta(){
+  const w=who(),e={};Object.keys(S.equipped||{}).forEach(s=>{if(['frame','banner','profile','character'].includes(s)||!SLOTS[s])return;e[s]=+S.equipped[s]});
+  return{n:myN(),nm:w.nm,gm:w.gm,ts:TM.ts,c:+(S.equipped&&S.equipped.character)||0,e,mic:!!TM.mic}}
+function paintMe(){if(TM.tagMe)paintTag(TM.tagMe,tmMeta(),TM.mic)}
+function track(){if(!TM.chan)return;const m=tmMeta();TM.sig=JSON.stringify({...m,ts:0});paintMe();try{TM.chan.track(m)}catch(e){}}
+function mkSlot(i,k){
+  const el=document.createElement('div');el.className='tmslot';app.appendChild(el);
+  const ch=makeChar(el),tag=mkTag(false);const s={i,k,el,ch,tag,sig:'',look:0};
+  TM.slots[i]=s;layoutSlots();requestAnimationFrame(()=>requestAnimationFrame(()=>{el.classList.add('on');tag.classList.add('on')}));return s}
+function dropSlot(i){const s=TM.slots[i];if(!s)return;TM.slots[i]=null;s.el.classList.remove('on');s.tag.classList.remove('on');setTimeout(()=>{s.el.remove();s.tag.remove()},500)}
+async function dress(s,m){
+  const sg=JSON.stringify([m.c,m.e]);if(s.sig===sg)return;s.sig=sg;
+  const ids=[+m.c,...Object.values(m.e||{}).map(Number)].filter(id=>id>0&&items.some(x=>x.id===id&&(x.slot==='character'||x.slot==='effect')));
+  try{await ensureChars(ids)}catch(e){}
+  if(s.sig!==sg||!s.el.isConnected)return;
+  const t0=tmpChar,t1=tmp;tmpChar=null;tmp=null;let ch,list=[];
+  try{ch=charDef(+m.c);Object.entries(m.e||{}).forEach(([sl,id])=>{if(!SLOTS[sl])return;const it=byId(+id);if(it)list.push(withFx(it))})}finally{tmpChar=t0;tmp=t1}
+  s.ch.setChar(ch);s.ch.setOutfit(list)}
+function updSlot(s,m){paintTag(s.tag,m,!!m.mic);dress(s,m)}
+
+/* ---------- ห้องทีม (Realtime) ---------- */
+function sync(){
+  if(!TM.on||!TM.chan)return;
+  const st=TM.chan.presenceState(),me=String(myN()),ms=[];
+  Object.keys(st).forEach(k=>{const a=st[k],m=a&&a[a.length-1];if(m)ms.push({...m,k})});
+  ms.sort((a,b)=>(a.ts||0)-(b.ts||0)||String(a.k).localeCompare(String(b.k)));
+  if(ms.findIndex(m=>m.k===me)>=TM_MAX){tmLeave();toast('ทีมเต็มแล้ว (สูงสุด '+TM_MAX+' คน)',1);return}
+  const others=ms.filter((m,j)=>m.k!==me&&j<TM_MAX),keep=new Set(others.map(m=>m.k));
+  TM.slots.forEach((s,i)=>{if(s&&!keep.has(s.k))dropSlot(i)});
+  Object.keys(TM.pc).forEach(k=>{if(!keep.has(k))closePeer(k)});
+  others.forEach(m=>{
+    let i=TM.slots.findIndex(s=>s&&s.k===m.k);
+    if(i<0){i=OTHER_SLOTS.find(j=>!TM.slots[j]);if(i==null)return;mkSlot(i,m.k)}
+    updSlot(TM.slots[i],m);peer(m.k)})}
+
+function send(to,k,d){try{TM.chan&&TM.chan.send({type:'broadcast',event:'sig',payload:{to:String(to),from:String(myN()),k,d}})}catch(e){}}
+function closePeer(k){const o=TM.pc[k];if(!o)return;delete TM.pc[k];try{o.pc.onicecandidate=o.pc.ontrack=o.pc.onconnectionstatechange=null;o.pc.close()}catch(e){}if(o.audio){try{o.audio.srcObject=null;o.audio.remove()}catch(e){}}}
+function peer(k){
+  if(TM.pc[k]||typeof RTCPeerConnection==='undefined')return TM.pc[k];
+  const pc=new RTCPeerConnection({iceServers:TM_ICE}),o={pc,q:[],audio:null,snd:null};TM.pc[k]=o;
+  const tr=pc.addTransceiver('audio',{direction:'sendrecv'});o.snd=tr.sender;if(TM.track)tr.sender.replaceTrack(TM.track).catch(()=>{});
+  pc.onicecandidate=e=>{if(e.candidate)send(k,'ice',e.candidate.toJSON())};
+  pc.ontrack=e=>{if(!o.audio){o.audio=document.createElement('audio');o.audio.autoplay=true;o.audio.setAttribute('playsinline','');document.body.appendChild(o.audio)}
+    o.audio.srcObject=(e.streams&&e.streams[0])||new MediaStream([e.track]);o.audio.play().catch(()=>{})};
+  pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed'){closePeer(k);setTimeout(()=>{if(TM.on&&TM.slots.some(s=>s&&s.k===k))peer(k)},2500)}};
+  if(Number(myN())<Number(k)){  /* ฝั่ง UID น้อยกว่าเป็นคนเสนอ (offer) กันชนกัน */
+    pc.createOffer().then(d=>pc.setLocalDescription(d).then(()=>send(k,'offer',d.sdp))).catch(()=>{})}
+  return o}
+async function onSig(p){
+  if(!TM.on||!p||String(p.to)!==String(myN()))return;
+  const from=String(p.from);let o=peer(from);if(!o)return;
+  try{
+    if(p.k==='offer'){if(o.pc.remoteDescription){closePeer(from);o=peer(from)}
+      await o.pc.setRemoteDescription({type:'offer',sdp:p.d});o.q.splice(0).forEach(c=>o.pc.addIceCandidate(c).catch(()=>{}));
+      const a=await o.pc.createAnswer();await o.pc.setLocalDescription(a);send(from,'answer',a.sdp)}
+    else if(p.k==='answer'){if(o.pc.signalingState==='have-local-offer'){await o.pc.setRemoteDescription({type:'answer',sdp:p.d});o.q.splice(0).forEach(c=>o.pc.addIceCandidate(c).catch(()=>{}))}}
+    else if(p.k==='ice'){if(o.pc.remoteDescription)await o.pc.addIceCandidate(p.d).catch(()=>{});else o.q.push(p.d)}
+  }catch(e){}}
+
+async function tmMic(){
+  if(!TM.on)return;
+  if(!TM.track){
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return toast('เครื่องนี้ใช้ไมค์ไม่ได้ (ต้องเปิดผ่าน https)',1);
+    try{TM.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+      TM.track=TM.stream.getAudioTracks()[0];Object.values(TM.pc).forEach(o=>o.snd&&o.snd.replaceTrack(TM.track).catch(()=>{}));TM.mic=true}
+    catch(e){return toast('เปิดไมค์ไม่ได้ ตรวจสอบสิทธิ์ไมโครโฟนของแอป/เบราว์เซอร์',1)}
+  }else TM.mic=!TM.mic;
+  TM.track.enabled=TM.mic;track()}
+
+function tmEnter(team){
+  if(TM.on||!sb||!U)return;
+  if(!sb.channel)return toast('ระบบเรียลไทม์ยังไม่พร้อม',1);
+  TM.on=true;window.__tmOn=true;TM.team=String(team||myN());TM.ts=Date.now();
+  teamBtn&&teamBtn.classList.add('act');homeBtn&&homeBtn.classList.remove('act');
+  TM.tagMe=mkTag(true);layout(false);paintMe();TM.tagMe.querySelector('button').onclick=tmMic;
+  setTimeout(()=>{if(TM.tagMe)TM.tagMe.classList.add('on')},750);
+  const ch=sb.channel('team:'+TM.team,{config:{presence:{key:String(myN())},broadcast:{self:false}}});TM.chan=ch;
+  ch.on('presence',{event:'sync'},sync).on('broadcast',{event:'sig'},({payload})=>onSig(payload))
+    .subscribe(st=>{if(st==='SUBSCRIBED'&&TM.chan===ch)track()});
+  clearInterval(TM.watch);TM.watch=setInterval(()=>{if(!TM.on)return;const m=tmMeta();if(JSON.stringify({...m,ts:0})!==TM.sig)track()},2500)}
+function tmLeave(){
+  if(!TM.on)return;TM.on=false;window.__tmOn=false;clearInterval(TM.watch);
+  Object.keys(TM.pc).forEach(closePeer);
+  try{if(TM.chan){TM.chan.untrack();sb.removeChannel(TM.chan)}}catch(e){}TM.chan=null;
+  if(TM.stream){TM.stream.getTracks().forEach(t=>t.stop())}TM.stream=TM.track=null;TM.mic=false;
+  TM.slots.forEach((s,i)=>dropSlot(i));
+  if(TM.tagMe){const t=TM.tagMe;TM.tagMe=null;t.classList.remove('on');setTimeout(()=>t.remove(),500)}
+  placeMain(false);teamBtn&&teamBtn.classList.remove('act');homeBtn&&homeBtn.classList.add('act')}
+
+/* ---------- เชิญเพื่อน ---------- */
+window.tmInvite=function(uid){
+  if(!sb||!U)return;
+  if(!TM.on)tmEnter();
+  const full=TM.slots.filter(Boolean).length+1>=TM_MAX;if(full)return toast('ทีมเต็มแล้ว (สูงสุด '+TM_MAX+' คน)',1);
+  const w=who(),pl={team:TM.team,from:String(myN()),name:w.nm+(w.gm?' [GM]':''),av:w.av,id:Date.now()+'_'+Math.random().toString(36).slice(2,6)};
+  const c=sb.channel('inv:'+uid);
+  c.subscribe(st=>{if(st==='SUBSCRIBED'){c.send({type:'broadcast',event:'invite',payload:pl}).catch(()=>{});setTimeout(()=>{try{sb.removeChannel(c)}catch(e){}},2000)}});
+  closeSheet();setTimeout(()=>toast('ส่งคำเชิญแล้ว'),250)};
+async function onInvite(p){
+  if(!p||!p.team||String(p.from)===String(myN()))return;
+  const isF=()=>(FR.friends||[]).some(f=>String(f.uid)===String(p.from));   /* รับเฉพาะคำเชิญจากเพื่อน */
+  if(!isF()){try{FR=await rpc('cg_friend_list')}catch(e){}if(!isF())return}
+  fPop({key:'tinv'+p.id,label:'เชิญเข้าทีม',name:p.name,av:p.av,
+    onYes(){if(TM.on&&TM.team===String(p.team))return;if(TM.on)tmLeave();tmEnter(p.team)},
+    onNo(){}})}
+window.tmInit=function(){
+  if(TM.inv||!sb||!U||!sb.channel)return;
+  TM.inv=sb.channel('inv:'+myN()).on('broadcast',{event:'invite'},({payload})=>onInvite(payload)).subscribe()};
+
+/* ---------- ผูกปุ่ม ---------- */
+if(teamBtn)teamBtn.onclick=()=>{if(!TM.on)tmEnter()};
+if(homeBtn)homeBtn.addEventListener('click',()=>{if(TM.on)tmLeave()});
+window.__tmf=(t,dt)=>{if(!TM.on)return;TM.fr++;
+  TM.slots.forEach(s=>{if(!s)return;s.ch.frame(t,dt);if(TM.fr%8===0)s.ch.look(PTR.x,PTR.y)})};
+})();
 </script>
 <script>
 /* ===== วงล้อคำสั่ง (จาก Prototype วงล้อคำสั่ง) =====
