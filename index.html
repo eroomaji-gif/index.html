@@ -2191,10 +2191,8 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .tmcw-l{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;background:#fff;border:2px solid rgba(90,80,150,.3);border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:8px;touch-action:pan-y;-webkit-overflow-scrolling:touch}
 .tmcw-m{max-width:80%;display:flex;flex-direction:column;gap:4px;align-self:flex-start}
 .tmcw-m.me{align-self:flex-end;align-items:flex-end}
-.tmcw-c{display:flex;align-items:center;gap:6px;max-width:100%;padding:3px 12px 3px 3px;border-radius:999px;background:linear-gradient(90deg,#2b2d4f,#5a5d9a);color:#fff;font-size:12px;font-weight:700}
-.tmcw-c img,.tmcw-c u{width:22px;height:22px;border-radius:50%;object-fit:cover;flex:none;background:#fbcfe8;color:#9d174d;display:flex;align-items:center;justify-content:center;font-size:12px;text-decoration:none}
-.tmcw-c span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tmcw-c i{font-style:normal;color:#fbbf24}
+.tmcw-c{min-width:170px;max-width:100%;pointer-events:none}
+.tmcw-c .frbn{padding-right:14px}
 .tmcw-t{padding:6px 12px;border:1.5px solid rgba(90,80,150,.22);border-radius:12px;background:#f3f1fb;color:#2a2a55;font-size:14px;font-weight:600;word-break:break-word;white-space:pre-wrap}
 .tmcw-m.me .tmcw-t{background:#e4e0f6}
 .tmcw-f{flex:none;display:flex;gap:8px;margin-top:8px}
@@ -2296,11 +2294,11 @@ function showSay(s,txt){
   s.say.firstChild.textContent=txt;placeSay(s);void s.say.offsetWidth;s.say.classList.add('on');
   clearTimeout(s.sayT);s.sayT=setTimeout(()=>{if(s.say)s.say.classList.remove('on')},Math.min(8000,3200+txt.length*70))}
 function chipHTML(m){
-  const u=/^(https?:|data:)/.test(m.av||''),a=u?`<img src="${esc(m.av)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`:`<u>${esc(m.av||(m.nm||'?').charAt(0).toUpperCase())}</u>`;
-  return a+`<span>${esc(m.nm||'?')}${m.gm?'<i> [GM]</i>':''}</span>`}
+  const xp=+m.xp||0,l=lvOf(xp),mx=l>=LV_MAX,a=LV_T[l],b=mx?a:LV_T[l+1];
+  return pfAva(m.pf,m.fr,m.nm,m.av,36)+`<div class="frbn" style="${fBn(m.bn)}"><b>${esc(m.nm||'?')}${m.gm?' <i class="gmtag">GM</i>':''}</b><small>LV.${l} ${mx?'MAX':fmtXP(xp-a)+' / '+fmtXP(b-a)}</small></div>`}
 function addRow(m){
   if(!CH.win)return;const l=CH.win.querySelector('.tmcw-l'),r=document.createElement('div');
-  r.className='tmcw-m'+(m.me?' me':'');r.innerHTML='<div class="tmcw-c">'+chipHTML(m)+'</div><div class="tmcw-t"></div>';
+  r.className='tmcw-m'+(m.me?' me':'');r.innerHTML='<div class="frl tmcw-c">'+chipHTML(m)+'</div><div class="tmcw-t"></div>';
   r.lastChild.textContent=m.txt;l.appendChild(r);while(l.children.length>100)l.firstChild.remove();l.scrollTop=l.scrollHeight}
 function pushMsg(m){CH.list.push(m);if(CH.list.length>100)CH.list.shift();addRow(m)}
 function chatOpen(){
@@ -2322,13 +2320,15 @@ function chatSend(){
   const inp=CH.win&&CH.win.querySelector('input');if(!inp||!TM.on)return;
   const txt=inp.value.trim().slice(0,200);if(!txt)return;
   const n=Date.now();if(n-CH.last<350)return;CH.last=n;
-  const w=who(),m={from:String(myN()),nm:w.nm,gm:w.gm,av:(w.av&&w.av.length<400&&!/^data:/.test(w.av))?w.av:'',txt};
+  const w=who(),e=S.equipped||{},url=id=>{const it=id?byId(+id):null,u=it&&it.image_url;return(typeof u==='string'&&u.length<400&&/^https?:/.test(u))?u:''};
+  const m={from:String(myN()),nm:w.nm,gm:w.gm,av:(w.av&&w.av.length<400&&!/^data:/.test(w.av))?w.av:'',pf:url(e.profile),fr:url(e.frame),bn:url(e.banner),xp:Math.max(0,Math.floor(+XP||0)),txt};
   try{TM.chan&&TM.chan.send({type:'broadcast',event:'chat',payload:m})}catch(e){}
   pushMsg({...m,me:true});inp.value='';inp.focus()}
 function onChat(p){
   if(!TM.on||!p||typeof p.txt!=='string')return;
   const from=String(p.from),txt=p.txt.trim().slice(0,200);if(!txt||from===String(myN()))return;
-  pushMsg({from,nm:String(p.nm||'?').slice(0,40),gm:!!p.gm,av:(typeof p.av==='string'&&p.av.length<400)?p.av:'',txt,me:false});
+  const u=v=>(typeof v==='string'&&v.length<400&&/^https?:/.test(v))?v:'';
+  pushMsg({from,nm:String(p.nm||'?').slice(0,40),gm:!!p.gm,av:(typeof p.av==='string'&&p.av.length<400)?p.av:'',pf:u(p.pf),fr:u(p.fr),bn:u(p.bn),xp:Math.max(0,+p.xp||0),txt,me:false});
   if(CH.win)return;   /* เปิดหน้าต่างแชทอยู่ → เห็นในหน้าต่างแล้ว ไม่ต้องลอยเหนือหัว */
   const s=TM.slots.find(x=>x&&x.k===from);if(s)showSay(s,txt);
   const cb=TM.tagMe&&TM.tagMe.querySelector('.tmchat');if(cb)cb.classList.add('un')}
