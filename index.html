@@ -2164,7 +2164,7 @@ const GEO=[{x:.243,y:.75,h:.60},{x:.437,y:.86,h:.78},{x:.636,y:.757,h:.61},{x:.7
 const IC_ON='<svg viewBox="0 0 24 24" width="22" height="22"><path fill="#16a34a" d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>';
 const IC_OFF='<svg viewBox="0 0 24 24" width="22" height="22"><path fill="#dc2626" d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/><path d="M4 4l16 16" stroke="#dc2626" stroke-width="2.6" stroke-linecap="round"/></svg>';
 document.head.insertAdjacentHTML('beforeend',`<style>
-.tmslot{position:absolute;z-index:4;pointer-events:none;opacity:0;transition:opacity .45s,transform .45s;transform:translate(-50%,24px)}
+.tmslot{position:absolute;z-index:4;pointer-events:none;aspect-ratio:var(--ar);opacity:0;transition:opacity .45s,transform .45s;transform:translate(-50%,24px)}
 .tmslot.on{opacity:1;transform:translate(-50%,0)}
 .tmtag{position:absolute;z-index:5;display:flex;align-items:center;gap:6px;height:34px;min-width:132px;max-width:210px;padding:0 4px 0 10px;background:#fff;border:2px solid #000;border-radius:6px;transform:translateX(-50%);opacity:0;transition:opacity .5s;pointer-events:none;box-sizing:border-box}
 .tmtag.on{opacity:1}
