@@ -972,13 +972,13 @@ function who(){ /* ชื่อ/ไอคอนที่ผู้เล่นต
   const j=jwt(),m=Object.assign({},j.user_metadata,(U&&U.user_metadata)||{});
   const id=String((U&&U.id)||j.sub||''),n=id?parseInt(id.replace(/-/g,'').slice(0,8),16)%90000000+10000000:0;
   const nm=gmSplit((MYN&&MYN.name)||('ผู้เล่น'+(n?String(n).slice(-4):''))).nm,av=String(m.game_avatar||'');
-  return{av,nm}}
+  return{av,nm,gm:!!((MYN&&gmSplit(MYN.name).gm)||isAdmin)}}
 function avHTML(w){const u=/^(https?:|data:)/.test(w.av);
   return `<span${u||!w.av?'':' style="font-size:22px"'}>${esc(u||!w.av?w.nm.charAt(0).toUpperCase():w.av)}</span>`+(u?`<img src="${esc(w.av)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`:'')}
 function profile(){
   const e=eff(),fr=byId(+e.frame),bn=byId(+e.banner),pf=byId(+e.profile),w=who();
-  const psg=[fr&&fr.image_url,bn&&bn.image_url,pf&&pf.image_url,w.nm,w.av].join('|');if(psg===profile.s)return;profile.s=psg;
-  $('#uname').textContent=w.nm;
+  const psg=[fr&&fr.image_url,bn&&bn.image_url,pf&&pf.image_url,w.nm,w.av,w.gm].join('|');if(psg===profile.s)return;profile.s=psg;
+  $('#uname').textContent=w.nm+(w.gm?'[GM]':'');
   const ava=$('#ava'),as=w.av+'|'+w.nm+'|'+(pf?pf.image_url:'');
   if(ava.dataset.s!==as){ava.dataset.s=as;
     ava.innerHTML=pf?uiMedia(pf.image_url):avHTML(w)}
@@ -1244,47 +1244,53 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .chip.cr{align-self:flex-start}
 
 /* ===== ป๊อปอัพเพื่อน: ล็อกตำแหน่งตามภาพ (กว้าง 455/720, สูง 800/1604, เริ่มที่ x190,y365) ===== */
-#sheet[data-v="friends"]{left:26.4%;right:auto;top:22.76%;bottom:auto;width:63.2%;height:49.9%;max-height:none;padding:0;border-radius:4px;border:3px solid #222;background:rgba(236,230,232,.88);transform:none!important;transition:none;overflow:hidden;touch-action:auto;animation:none;display:none}
+#sheet[data-v="friends"]{left:26.4%;right:auto;top:22.76%;bottom:auto;width:63.2%;height:49.9%;max-height:none;padding:0;border-radius:22px;border:2px solid rgba(255,255,255,.9);background:linear-gradient(160deg,rgba(246,243,252,.94),rgba(226,222,244,.92));box-shadow:0 8px 28px rgba(20,20,60,.4);transform:none!important;transition:none;overflow:hidden;touch-action:auto;display:none}
 #sheet[data-v="friends"].on{display:block}
 #sheet[data-v="friends"] .f2{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;gap:0;align-items:stretch}
-#sheet[data-v="friends"] .f2c{display:flex;flex-direction:column;background:none;border-radius:0;padding:6px 6px 8px;max-height:none;overflow:hidden;min-height:0}
-#sheet[data-v="friends"] .f2c+.f2c{border-left:3px solid #222}
-#sheet[data-v="friends"] .fh{display:flex;align-items:center;gap:6px;min-height:34px;flex:none}
-#sheet[data-v="friends"] .fh .uim{width:30px;height:30px;flex:none}
-#sheet[data-v="friends"] .fh b{flex:1;text-align:center;font-size:12px}
-#sheet[data-v="friends"] .fcnt{text-align:center;font-size:11px;font-weight:700;margin:2px 0 4px;flex:none}
-#sheet[data-v="friends"] .flist{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#fff;border:3px solid #222;border-radius:3px;padding:4px}
-#sheet[data-v="friends"] .fsrch{display:flex;gap:0;flex:none;margin-bottom:4px;border:3px solid #222;border-radius:3px;background:#dcd8dc}
-#sheet[data-v="friends"] .fsrch input{flex:1;min-width:0;border:0;background:transparent;padding:5px 6px;font-size:12px;color:#0a84ff;font-weight:700;outline:0}
-#sheet[data-v="friends"] .fsrch span{flex:none;width:30px;display:flex;align-items:center;justify-content:center;border-left:2px solid #222;font-size:14px}
-#sheet[data-v="friends"] .frow2{display:flex;align-items:center;gap:4px;padding:3px;margin:0 0 4px;border:2px solid #222;border-radius:3px;background:#dcd8dc}
-#sheet[data-v="friends"] .frow2 .top2{flex:1;min-width:0}
-#sheet[data-v="friends"] .frow2 .acts{margin:0;flex:none;flex-wrap:nowrap}
-#sheet[data-v="friends"] .frow2 .btn{flex:none;padding:4px 6px;border-radius:2px;border:2px solid #222;background:#dcd8dc;color:#111}
-#sheet[data-v="friends"] .fx{position:absolute;top:-3px;right:-3px;z-index:6;width:28px;height:28px;border:3px solid #222;background:#fff;color:#ff1a1a;font-weight:900;font-size:16px;line-height:1;padding:0;border-radius:0}
+#sheet[data-v="friends"] .f2c{display:flex;flex-direction:column;background:none;border-radius:0;padding:10px 8px 10px;max-height:none;overflow:hidden;min-height:0;min-width:0}
+#sheet[data-v="friends"] .f2c+.f2c{border-left:2px solid rgba(90,80,150,.25)}
+#sheet[data-v="friends"] .fh{display:flex;align-items:center;gap:5px;min-height:30px;flex:none}
+#sheet[data-v="friends"] .fh .uim{width:26px;height:26px;flex:none}
+#sheet[data-v="friends"] .fh b{flex:1;text-align:center;font-size:11px;line-height:1.2;color:#2a2a55}
+#sheet[data-v="friends"] .f2c+.f2c .fh{padding-right:20px}
+#sheet[data-v="friends"] .fcnt{text-align:center;font-size:11px;font-weight:700;margin:2px 0 6px;flex:none;color:#4a4a7a}
+#sheet[data-v="friends"] .f2c+.f2c .fh+.fsrch{margin-top:8px}
+#sheet[data-v="friends"] .flist{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;background:#fff;border:2px solid rgba(90,80,150,.3);border-radius:14px;padding:6px}
+#sheet[data-v="friends"] .fsrch{display:flex;flex:none;margin-bottom:6px;border:2px solid rgba(90,80,150,.35);border-radius:12px;background:#fff;overflow:hidden}
+#sheet[data-v="friends"] .fsrch input{flex:1;min-width:0;border:0;background:transparent;padding:6px 8px;font-size:12px;color:#0a6cff;font-weight:700;outline:0}
+#sheet[data-v="friends"] .fsrch span{flex:none;width:30px;display:flex;align-items:center;justify-content:center;background:#eceaf8;font-size:13px}
+#sheet[data-v="friends"] .frow2{display:block;padding:5px;margin:0 0 6px;border:1.5px solid rgba(90,80,150,.22);border-radius:12px;background:#f3f1fb}
+#sheet[data-v="friends"] .frow2 .top2{display:flex;align-items:center;gap:6px;min-width:0}
+#sheet[data-v="friends"] .frow2 .acts{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+#sheet[data-v="friends"] .frow2 .btn{flex:1 1 auto;min-width:0;padding:5px 6px;font-size:11px;border-radius:9px;white-space:nowrap}
+#sheet[data-v="friends"] .frow2 .btn.pbtn{flex:1 1 100%;width:auto;padding:5px 6px;background:#e4e0f6;color:#2a2a55;border:1.5px solid rgba(90,80,150,.3);font-weight:700}
+#sheet[data-v="friends"] .fempty{padding:4px 2px}
+#sheet[data-v="friends"] .fempty .fbig{font-size:34px;margin:6px 0 2px}#sheet[data-v="friends"] .fempty .fbig .uim{width:48px;height:48px}
+#sheet[data-v="friends"] .fempty b{font-size:12px}#sheet[data-v="friends"] .fempty .mut{font-size:10.5px}
+#sheet[data-v="friends"] .fx{position:absolute;top:6px;right:6px;z-index:6;width:26px;height:26px;border:2px solid #fff;background:#ff2a2a;color:#fff;font-weight:900;font-size:13px;line-height:1;padding:0;border-radius:50%;box-shadow:0 2px 6px rgba(0,0,0,.3)}
 .veil.vclr{background:transparent!important;backdrop-filter:none!important}
 /* การ์ดโปรไฟล์ของเพื่อน: ตำแหน่งตามภาพ (x210,y633) */
 .pcw.fr .pcpanel{left:29.2%;top:39.5%}
 .pcw{position:absolute;inset:0;z-index:55;display:none}
 .pcw.on{display:block}
 .pcbg{position:absolute;inset:0;background:transparent}
-.pcpanel{position:absolute;left:25.4%;top:20.8%;width:69.4%;aspect-ratio:575/511;container-type:inline-size;background:rgba(255,255,255,.58);border:3px solid rgba(255,255,255,.96);box-shadow:0 4px 18px rgba(0,0,0,.3);color:#111;animation:fpIn .2s ease-out}
+.pcpanel{position:absolute;left:25.4%;top:20.8%;width:69.4%;aspect-ratio:575/511;container-type:inline-size;background:linear-gradient(160deg,rgba(255,255,255,.72),rgba(226,224,248,.66));backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:2px solid rgba(255,255,255,.95);border-radius:5cqw;box-shadow:0 8px 28px rgba(20,20,60,.4);color:#111;animation:fpIn .2s ease-out}
 .pcpanel>*{position:absolute}
-.pcx{top:-34px;right:0;z-index:5;width:28px;height:28px;border:2px solid #333;background:#ff1a1a;color:#fff;font-weight:900;font-size:14px;line-height:1;padding:0;border-radius:4px}
-.pcnb{left:2.6%;top:4.9%;width:63%;height:28.4%;background:linear-gradient(90deg,#2b2d4f,#5a5d9a) center/cover;color:#fff;overflow:hidden}
+.pcx{top:-13px;right:8px;z-index:5;width:30px;height:30px;border:2px solid #fff;background:#ff2a2a;color:#fff;font-weight:900;font-size:14px;line-height:1;padding:0;border-radius:50%;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.pcnb{left:2.6%;top:4.9%;width:63%;height:28.4%;background:linear-gradient(90deg,#2b2d4f,#5a5d9a) center/cover;color:#fff;overflow:hidden;border-radius:3.4cqw;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .pcnb .t{position:absolute;left:42%;right:2%;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;min-width:0}
 .pcnb .nm{font-weight:800;font-size:4.6cqw;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,.75)}
-.pcnb .lv{font-size:3.8cqw;font-weight:700;line-height:1.2;text-shadow:0 1px 3px rgba(0,0,0,.75);white-space:nowrap}.pcnb .lv b{color:#ffe08a}.pcnb .lv span{opacity:.88;font-weight:600;margin-left:2cqw}
+.pcnb .lv{font-size:3.8cqw;font-weight:700;line-height:1.2;text-shadow:0 1px 3px rgba(0,0,0,.75);white-space:nowrap}.pcnb .lv b{color:#ffe08a}.pcnb .lv span{opacity:.88;font-weight:600;margin-left:2cqw}.pcnb .nm i{font-style:normal;color:#ffd23f;margin-left:.6cqw}
 .pcfr{left:.9%;top:.6%;width:29.6%;height:36%;z-index:3;pointer-events:none}
 .pcfr .ava{position:absolute;left:25%;top:19%;width:50%;aspect-ratio:1;height:auto;border-radius:50%;font-size:5cqw}
 .pcfr img.fr{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:2}
 .pcgm{left:57%;top:-.5%;font-weight:800;font-size:5.8cqw;line-height:1;color:#111;text-shadow:0 0 4px #fff,0 0 4px #fff;z-index:4;font-style:normal}
-.pcb{border:3px solid #333;border-radius:3px;background:rgba(255,255,255,.12);padding:1.6cqw 1.8cqw;min-width:0;overflow:hidden;font-size:2.7cqw;line-height:1.35;font-weight:600}
+.pcb{border:2px solid rgba(40,40,80,.55);border-radius:3.4cqw;background:rgba(255,255,255,.45);padding:1.6cqw 1.8cqw;min-width:0;overflow:hidden;font-size:2.7cqw;line-height:1.35;font-weight:600}
 .pcb h4{font-size:3cqw;margin:0 0 1cqw;font-weight:800;line-height:1.25}
 .pcs{left:67%;top:5.1%;width:30.4%;height:28.8%}.pcs h4{text-align:center}
-.pcbar{display:grid;grid-template-columns:36% 1fr;align-items:center;gap:1.2cqw;font-size:2.3cqw;margin:.4cqw 0;line-height:1.1}
+.pcbar{display:grid;grid-template-columns:36% 1fr;align-items:center;gap:1.2cqw;font-size:2.1cqw;margin:.2cqw 0;line-height:1.05}
 .pcbar i{display:block;height:1.6cqw;border-radius:1cqw;background:rgba(0,0,0,.22);overflow:hidden}.pcbar i b{display:block;height:100%}
-.pcch{left:5.6%;top:38.4%;width:58.4%;height:56.2%;border:3px solid #333;border-radius:3px;overflow:hidden;background:linear-gradient(#b9b8cc,#767493)}
+.pcch{left:5.6%;top:38.4%;width:58.4%;height:56.2%;border:2px solid rgba(40,40,80,.55);border-radius:3.4cqw;overflow:hidden;background:linear-gradient(#b9b8cc,#767493)}
 .pcch .bgm{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .pcchar{position:absolute!important;left:50%!important;bottom:1%;height:96%!important;transform:translateX(-50%)!important;cursor:default!important;pointer-events:none}
 .pct{left:67%;top:38.9%;width:30.4%;height:55.2%}
@@ -1317,7 +1323,7 @@ const FMAX=200;
 function paintFriends(){
   const f=FR.friends||[],inc=FR.incoming||[],out=FR.outgoing||[];
   const incH=inc.length?`<div class="fsec">คำขอเป็นเพื่อน (${inc.length})</div>`+inc.map(c=>fRow2(c,`<button class="btn gold" data-facc="${c.id}">รับ</button><button class="btn gh" data-fdec="${c.id}">ปฏิเสธ</button>`)).join(''):'';
-  const frH=f.length?f.map(c=>fRow2(c,`<button class="btn gh pbtn" data-fprof="${esc(String(c.uid))}" aria-label="ดูโปรไฟล์">👤</button><button class="btn gold" data-finv="${esc(String(c.uid))}">เชิญ</button><button class="btn gh" data-frm="${esc(String(c.uid))}">ลบ</button>`,1)).join(''):(inc.length||out.length?'':`<div class="fempty"><div class="fbig">${fIc('🐾')}</div><b>ยังไม่มีเพื่อน</b><div class="mut">ค้นหาด้วย UID หรือชื่อที่ช่องด้านขวา</div></div>`);
+  const frH=f.length?f.map(c=>fRow2(c,`<button class="btn gh pbtn" data-fprof="${esc(String(c.uid))}" aria-label="ดูโปรไฟล์">👤 ดูโปรไฟล์</button><button class="btn gold" data-finv="${esc(String(c.uid))}">เชิญ</button><button class="btn gh" data-frm="${esc(String(c.uid))}">ลบ</button>`,1)).join(''):(inc.length||out.length?'':`<div class="fempty"><div class="fbig">${fIc('🐾')}</div><b>ยังไม่มีเพื่อน</b><div class="mut">ค้นหาด้วย UID หรือชื่อที่ช่องด้านขวา</div></div>`);
   const outH=out.length?`<div class="fsec">ส่งคำขอแล้ว · รอตอบรับ</div>`+out.map(c=>fRow2(c,`<button class="btn gh" data-frm="${esc(String(c.uid))}">ยกเลิก</button>`)).join(''):'';
   const keep=sheetEl.dataset.v==='friends'&&sheetEl.classList.contains('on')&&document.getElementById('frIn');
   const hadFocus=keep&&document.activeElement===document.getElementById('frIn');
@@ -1412,7 +1418,7 @@ async function openProfileCard(uid){
   if(self)d.xp=Math.max(+d.xp||0,XP||0);
   paintProfileCard(d,self)}
 function paintProfileCard(d,self){
-  const g=gmSplit(d.name),eq=d.equipped||{},fr=eq.frame,bn=eq.banner,pf=eq.profile,st=d.stats||{};
+  const g=gmSplit(d.name);if(self&&who().gm)g.gm=true;if(d.gm||d.is_gm||d.is_admin)g.gm=true;const eq=d.equipped||{},fr=eq.frame,bn=eq.banner,pf=eq.profile,st=d.stats||{};
   const xp=+d.xp||0,l=lvOf(xp),max=l>=LV_MAX,a0=LV_T[l],b0=max?a0:LV_T[l+1];
   const WD=(window.WheelAPI&&window.WheelAPI.data)||{},tt=(WD.titles||[]).filter(t=>(+st.kills||0)>=t[0]).pop();
   const av=pf&&pf.image_url?uiMedia(pf.image_url):avHTML({nm:g.nm||'?',av:d.av||''});
@@ -1421,13 +1427,12 @@ function paintProfileCard(d,self){
   const bars=[['HP','hp','#e0405a'],['Status','status','#e6b84a'],['เกราะ','armor','#5fbf6a'],['พลัง','mana','#3ec6e0']].map(b=>{const v=Math.max(0,Math.min(100,Math.round(+st[b[1]]||0)));return`<div class="pcbar"><span>${b[0]}</span><i><b style="width:${v}%;background:${b[2]}"></b></i></div>`}).join('');
   pcEl.innerHTML=`<div class="pcbg" data-pcx></div>
   <div class="pcpanel"><button class="pcx" data-pcx aria-label="ปิด">✕</button>
-    <div class="pcnb" style="${bnS}"><div class="t"><div class="nm">${esc(g.nm)}</div><div class="lv"><b>LV.${l}</b><span>${max?'MAX':fmtXP(xp-a0)+' / '+fmtXP(b0-a0)}</span></div></div></div>
+    <div class="pcnb" style="${bnS}"><div class="t"><div class="nm">${esc(g.nm)}${g.gm?'<i>[GM]</i>':''}</div><div class="lv"><b>LV.${l}</b><span>${max?'MAX':fmtXP(xp-a0)+' / '+fmtXP(b0-a0)}</span></div></div></div>
     <div class="pcfr"><div class="ava">${av}</div>${fr&&fr.image_url?`<img class="fr" src="${esc(fr.image_url)}" alt="">`:''}</div>
     ${g.gm?'<i class="pcgm">GM</i>':''}
-    <div class="pcb pcs"><h4>Status</h4>${bars}<div style="margin-top:.8cqw">ฆ่ามอน <b>${(+st.kills||0).toLocaleString('en-US')}</b></div>${tt?`<div style="color:#444">${esc(tt[1])}</div>`:''}</div>
+    <div class="pcb pcs"><h4>Status</h4>${bars}<div style="margin-top:.4cqw;font-size:2.2cqw">ฆ่ามอน <b>${(+st.kills||0).toLocaleString('en-US')}</b></div>${tt?`<div style="color:#444">${esc(tt[1])}</div>`:''}</div>
     <div class="pcch">${lob}</div>
     <div class="pcb pct"><h4>สถิติเวลาที่เอาตัวละครขึ้นจอ</h4><div class="pctime">${fmtDur(d.screen_sec)}</div><div class="pcnote">นับตอนปล่อยตัวละครลงจอ</div></div>
-    ${self?'<button class="pced" data-pcedit>✏️ แก้ไขชื่อ / ไอคอน</button>':''}
   </div>`;
   const box=pcEl.querySelector('.pcch');box.appendChild(pcChEl);
   const o=outfitFor(d.worn||{},d.items);PCH.setChar(o.ch);PCH.setOutfit(o.list);
@@ -1917,7 +1922,7 @@ async function lpSession(s){
   fill();
   if(MYN&&!MYN.has_name&&!OVL)lpNameStart(()=>{fill();lpv('lpReady')});else lpv('lpReady');
   try{const a=await sb.rpc('is_rental_admin');isAdmin=a.data===true}catch(e){isAdmin=false}
-  $('#lpAdmin').classList.toggle('hidden',!isAdmin)}
+  $('#lpAdmin').classList.toggle('hidden',!isAdmin);try{profile.s=null;profile()}catch(e){}}
 /* ตั้งชื่อครั้งแรก: สุ่มชื่อ(ลูกเต๋า)หรือพิมพ์เอง ก่อนเข้าล็อบบี้ — เซิร์ฟเวอร์เช็กชื่อซ้ำให้ */
 function lpNameStart(done){
   lpv('lpNameSet');
