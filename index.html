@@ -892,7 +892,7 @@ function walk(dt){if(!out||pet.c.drag||window.__wheelOpen)return;const dx=pos.tx
 let last=performance.now();
 (function loop(n){requestAnimationFrame(loop);const dt=(n-last)/1000;last=n;
   if(PTR.d){PTR.d=0;main.look(PTR.x,PTR.y);if(!pet.c.mv)pet.look(PTR.x,PTR.y)}
-  if(OVL){if(ovl.on){ovlWalk(dt);pet.frame(n/1000,dt)}return}main.frame(n/1000,dt);if(popLive)popCh.frame(n/1000,dt);
+  if(OVL){if(ovl.on){ovlWalk(dt);pet.frame(n/1000,dt)}return}main.frame(n/1000,dt);if(popLive)popCh.frame(n/1000,dt);if(window.__pcf)window.__pcf(n/1000,dt);
   if((out&&!nativeOn())||prev){if(out)walk(dt);petEl.style.transform=`translate(${pos.x}px,${pos.y}px)`;pet.frame(n/1000,dt)}})(last);
 
 /* ===== ขนาดตัวเล็ก (หน้าจอหลัก) / ล็อกตัวละครในล็อบบี้ — บันทึกที่ Supabase ===== */
@@ -1240,30 +1240,34 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .frow2 .btn.pbtn{flex:none;width:30px;padding:5px 0}
 .gmtag{font-style:normal;font-size:9px;font-weight:800;background:#ffd23f;color:#3a2a00;border-radius:4px;padding:1px 4px;vertical-align:middle}
 .pfrm{position:absolute;inset:calc(var(--frp) * -1);width:calc(100% + var(--frp) * 2);height:calc(100% + var(--frp) * 2);object-fit:contain;pointer-events:none;z-index:2}
+.title{display:none!important}
+.chip.cr{align-self:flex-start}
 .pcw{position:absolute;inset:0;z-index:55;display:none}
 .pcw.on{display:block}
-.pcbg{position:absolute;inset:0;background:rgba(10,10,30,.28)}
-.pcbox{position:absolute;top:20.8%;left:76px;right:6px;color:#111;animation:fpIn .2s ease-out}
-.pcx{position:absolute;top:-34px;right:0;z-index:5;width:28px;height:28px;border:2px solid #333;background:#ff1a1a;color:#fff;font-weight:900;font-size:14px;line-height:1;padding:0;border-radius:4px}
-.pcg{display:grid;grid-template-columns:1.85fr 1fr;gap:8px;align-items:stretch}
-.pcl{position:relative;min-width:0}
-.pcnb{position:relative;height:72px;margin-top:8px;border-radius:6px;background:linear-gradient(90deg,#2b2d4f,#5a5d9a) center/cover;color:#fff;padding:8px 8px 8px 92px;display:flex;flex-direction:column;justify-content:center;min-width:0;box-shadow:0 2px 8px rgba(0,0,0,.35)}
-.pcnb .nm{font-weight:800;font-size:16px;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,.7)}
-.pcnb .lv{font-size:13px;font-weight:700;text-shadow:0 1px 3px rgba(0,0,0,.7)}.pcnb .lv b{color:#ffe08a}.pcnb .lv span{opacity:.85;font-weight:600;margin-left:6px}
-.pcnb .avw{position:absolute;left:14px;top:8px;width:56px;height:56px;--frp:14px;margin:0}
-.pcl .gmtag{position:absolute;top:-8px;right:4px;font-size:14px;padding:1px 9px;border:2px solid #333;border-radius:6px;z-index:3}
-.pcb{border:3px solid #333;border-radius:4px;background:rgba(255,255,255,.97);padding:6px 7px;min-width:0;font-size:11px;line-height:1.45;font-weight:600}
-.pcb h4{font-size:12px;margin:0 0 4px;font-weight:800}
-.pcst{margin-top:8px}.pcst h4{text-align:center}
-.pcbar{display:grid;grid-template-columns:34px 1fr;align-items:center;gap:4px;font-size:10px;margin:2px 0}
-.pcbar i{display:block;height:6px;border-radius:3px;background:rgba(0,0,0,.18);overflow:hidden}.pcbar i b{display:block;height:100%}
-.pcch{position:relative;margin-top:8px;aspect-ratio:1.18/1;border:3px solid #333;border-radius:4px;overflow:hidden;background:linear-gradient(#b9b8cc,#767493)}
+.pcbg{position:absolute;inset:0;background:rgba(10,10,30,.22)}
+.pcpanel{position:absolute;left:25.4%;top:20.8%;width:69.4%;aspect-ratio:575/511;container-type:inline-size;background:rgba(255,255,255,.58);border:3px solid rgba(255,255,255,.96);box-shadow:0 4px 18px rgba(0,0,0,.3);color:#111;animation:fpIn .2s ease-out}
+.pcpanel>*{position:absolute}
+.pcx{top:-34px;right:0;z-index:5;width:28px;height:28px;border:2px solid #333;background:#ff1a1a;color:#fff;font-weight:900;font-size:14px;line-height:1;padding:0;border-radius:4px}
+.pcnb{left:2.6%;top:4.9%;width:63%;height:28.4%;background:linear-gradient(90deg,#2b2d4f,#5a5d9a) center/cover;color:#fff;overflow:hidden}
+.pcnb .t{position:absolute;left:42%;right:2%;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;min-width:0}
+.pcnb .nm{font-weight:800;font-size:4.6cqw;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,.75)}
+.pcnb .lv{font-size:3.8cqw;font-weight:700;line-height:1.2;text-shadow:0 1px 3px rgba(0,0,0,.75);white-space:nowrap}.pcnb .lv b{color:#ffe08a}.pcnb .lv span{opacity:.88;font-weight:600;margin-left:2cqw}
+.pcfr{left:.9%;top:.6%;width:29.6%;height:36%;z-index:3;pointer-events:none}
+.pcfr .ava{position:absolute;left:25%;top:19%;width:50%;aspect-ratio:1;height:auto;border-radius:50%;font-size:5cqw}
+.pcfr img.fr{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:2}
+.pcgm{left:57%;top:-.5%;font-weight:800;font-size:5.8cqw;line-height:1;color:#111;text-shadow:0 0 4px #fff,0 0 4px #fff;z-index:4;font-style:normal}
+.pcb{border:3px solid #333;border-radius:3px;background:rgba(255,255,255,.12);padding:1.6cqw 1.8cqw;min-width:0;overflow:hidden;font-size:2.7cqw;line-height:1.35;font-weight:600}
+.pcb h4{font-size:3cqw;margin:0 0 1cqw;font-weight:800;line-height:1.25}
+.pcs{left:67%;top:5.1%;width:30.4%;height:28.8%}.pcs h4{text-align:center}
+.pcbar{display:grid;grid-template-columns:36% 1fr;align-items:center;gap:1.2cqw;font-size:2.3cqw;margin:.4cqw 0;line-height:1.1}
+.pcbar i{display:block;height:1.6cqw;border-radius:1cqw;background:rgba(0,0,0,.22);overflow:hidden}.pcbar i b{display:block;height:100%}
+.pcch{left:5.6%;top:38.4%;width:58.4%;height:56.2%;border:3px solid #333;border-radius:3px;overflow:hidden;background:linear-gradient(#b9b8cc,#767493)}
 .pcch .bgm{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.pcch .chi{position:absolute;left:50%;top:0;height:100%;width:auto;max-width:none;transform:translateX(-50%);object-fit:contain}
-.pctm{margin-top:8px}
-.pctime{font-size:15px;font-weight:800;margin:6px 0 2px;color:#2c2c6c}
-.pcnote{font-size:10px;color:#555;font-weight:500}
-.pced{display:block;margin:8px auto 0;border:2px solid #333;background:#ffe600;color:#16162a;border-radius:6px;padding:5px 14px;font:inherit;font-size:12px;font-weight:700}
+.pcchar{position:absolute!important;left:50%!important;bottom:1%;height:96%!important;transform:translateX(-50%)!important;cursor:default!important;pointer-events:none}
+.pct{left:67%;top:38.9%;width:30.4%;height:55.2%}
+.pctime{font-size:3.6cqw;font-weight:800;margin:1.6cqw 0 .6cqw;color:#2c2c6c;line-height:1.25}
+.pcnote{font-size:2.3cqw;color:#444;font-weight:500;line-height:1.3}
+.pced{top:calc(100% + 10px);left:50%;transform:translateX(-50%);border:2px solid #333;background:#ffe600;color:#16162a;border-radius:6px;padding:5px 14px;font:inherit;font-size:12px;font-weight:700;white-space:nowrap}
 .fpop{position:absolute;right:8px;bottom:calc(150px + env(safe-area-inset-bottom,0px));z-index:50;width:196px;background:#fff;border:2px solid #000;border-radius:6px;padding:7px 8px;box-shadow:0 4px 14px rgba(0,0,0,.35);display:none;color:#111;animation:fpIn .22s ease-out}
 .fpop.on{display:block}
 @keyframes fpIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
@@ -1349,40 +1353,49 @@ setInterval(()=>{if(!document.hidden&&typeof U!=='undefined'&&U)fdotRefresh(true
 /* ===== การ์ดโปรไฟล์ (แตะชื่อมุมซ้ายบน / ปุ่ม 👤 ในรายชื่อเพื่อน) · ข้อมูลจาก cg_profile_card ===== */
 const fmtDur=s=>{s=Math.floor(+s||0);const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?`${h} ชม. ${m} นาที`:m?`${m} นาที`:`${s} วินาที`};
 const pcEl=(()=>{const d=document.createElement('div');d.className='pcw';d.id='pcard';($('#app')||document.body).appendChild(d);return d})();
-let PCT=0;
-function closeProfileCard(){PCT++;pcEl.classList.remove('on');pcEl.innerHTML=''}
+let PCT=0,PCON=false;
+const pcChEl=document.createElement('div');pcChEl.className='ch pcchar';
+const PCH=makeChar(pcChEl);window.__pcf=(t,dt)=>{if(PCON)PCH.frame(t,dt)};
+function closeProfileCard(){PCT++;PCON=false;pcEl.classList.remove('on');pcEl.innerHTML=''}
 pcEl.addEventListener('click',e=>{
   if(e.target.closest('[data-pcx]'))return closeProfileCard();
   if(e.target.closest('[data-pcedit]')){closeProfileCard();return loadMyName().then(openProfileEdit)}});
+/* ประกอบตัวละคร+ชุดจากรายการที่ใส่อยู่ (ทำเหมือน outfitData ของตัวละครหลัก) */
+function outfitFor(e){const t=tmpChar;tmpChar=null;
+  try{const ch=charDef(e.character),list=[];
+    Object.keys(e).forEach(sl=>{if(['frame','banner','profile','character'].includes(sl)||!SLOTS[sl])return;const it=byId(+e[sl]);if(it&&fits(it,ch))list.push(withFx(it))});
+    return{ch,list}}finally{tmpChar=t}}
 async function openProfileCard(uid){
   const my=++PCT,self=!uid;
-  pcEl.innerHTML='<div class="pcbg" data-pcx></div><div class="pcbox"><button class="pcx" data-pcx aria-label="ปิด">✕</button><p class="mut" style="margin:14px 4px 6px">กำลังโหลด...</p></div>';pcEl.classList.add('on');
+  pcEl.innerHTML='<div class="pcbg" data-pcx></div>';pcEl.classList.add('on');
   let d;try{d=await rpc('cg_profile_card',self?{}:{p_uid:+uid})}catch(e){if(my!==PCT)return;closeProfileCard();toast((e&&e.message)||'โหลดโปรไฟล์ไม่สำเร็จ',1);return}
   if(my!==PCT||!d)return;
-  if(self)d.xp=Math.max(+d.xp||0,XP||0);
+  if(self){d.xp=Math.max(+d.xp||0,XP||0);d.worn={...S.equipped}}
+  const w=d.worn||{};
+  try{await ensureChars([+w.character||0,...Object.keys(w).filter(k=>k==='effect').map(k=>+w[k])])}catch(e){}
+  if(my!==PCT)return;
   paintProfileCard(d,self)}
 function paintProfileCard(d,self){
-  const g=gmSplit(d.name),eq=d.equipped||{},fr=eq.frame,bn=eq.banner,pf=eq.profile,ch=eq.character,st=d.stats||{};
+  const g=gmSplit(d.name),eq=d.equipped||{},fr=eq.frame,bn=eq.banner,pf=eq.profile,st=d.stats||{};
   const xp=+d.xp||0,l=lvOf(xp),max=l>=LV_MAX,a0=LV_T[l],b0=max?a0:LV_T[l+1];
-  const WD=(window.WheelAPI&&window.WheelAPI.data)||{},wp=(WD.weapons||[])[st.weapon],tt=(WD.titles||[]).filter(t=>(+st.kills||0)>=t[0]).pop();
+  const WD=(window.WheelAPI&&window.WheelAPI.data)||{},tt=(WD.titles||[]).filter(t=>(+st.kills||0)>=t[0]).pop();
   const av=pf&&pf.image_url?uiMedia(pf.image_url):avHTML({nm:g.nm||'?',av:d.av||''});
-  const cover=ch&&ch.image_url?ch.image_url:DEFCARD.image_url;
   const lob=(typeof UI!=='undefined'&&UI&&UI.lobby)?uiMedia(UI.lobby,'bgm'):'';
-  const wI=wp?(/^(https?:|data:|blob:|\/)/.test(wp.i||'')?'':(wp.i||'')+' '):'';
   const bnS=bn&&bn.image_url?`background-image:linear-gradient(90deg,rgba(43,45,79,.1),rgba(43,45,79,.75)),url(&quot;${esc(String(bn.image_url).replace(/"/g,'%22'))}&quot;)`:'';
   const bars=[['HP','hp','#e0405a'],['Status','status','#e6b84a'],['เกราะ','armor','#5fbf6a'],['พลัง','mana','#3ec6e0']].map(b=>{const v=Math.max(0,Math.min(100,Math.round(+st[b[1]]||0)));return`<div class="pcbar"><span>${b[0]}</span><i><b style="width:${v}%;background:${b[2]}"></b></i></div>`}).join('');
-  pcEl.innerHTML=`<div class="pcbg" data-pcx></div><div class="pcbox"><button class="pcx" data-pcx aria-label="ปิด">✕</button>
-  <div class="pcg">
-    <div class="pcl">${g.gm?'<i class="gmtag">GM</i>':''}
-      <div class="pcnb" style="${bnS}"><div class="avw"><div class="ava">${av}</div>${fr&&fr.image_url?`<img class="pfrm" src="${esc(fr.image_url)}" alt="">`:''}</div>
-        <div class="nm">${esc(g.nm)}</div><div class="lv"><b>LV.${l}</b><span>${max?'MAX':fmtXP(xp-a0)+' / '+fmtXP(b0-a0)}</span></div></div>
-      <div class="pcch">${lob}<img class="chi" src="${esc(cover)}" alt="" draggable="false"></div></div>
-    <div class="pcr">
-      <div class="pcb pcst"><h4>Status</h4>${bars}<div style="margin-top:3px">ฆ่ามอน <b>${(+st.kills||0).toLocaleString('en-US')}</b>${tt?' · '+esc(tt[1]):''}</div><div>อาวุธ: ${wp?esc(wI+wp.n):'-'}</div></div>
-      <div class="pcb pctm"><h4>สถิติเวลาที่เอาตัวละครขึ้นจอ</h4><div class="pctime">${fmtDur(d.screen_sec)}</div><div class="pcnote">นับตอนปล่อยตัวละครลงจอ</div></div>
-    </div>
-  </div>${self?'<button class="pced" data-pcedit>✏️ แก้ไขชื่อ / ไอคอน</button>':''}</div>`;
-  pcEl.classList.add('on')}
+  pcEl.innerHTML=`<div class="pcbg" data-pcx></div>
+  <div class="pcpanel"><button class="pcx" data-pcx aria-label="ปิด">✕</button>
+    <div class="pcnb" style="${bnS}"><div class="t"><div class="nm">${esc(g.nm)}</div><div class="lv"><b>LV.${l}</b><span>${max?'MAX':fmtXP(xp-a0)+' / '+fmtXP(b0-a0)}</span></div></div></div>
+    <div class="pcfr"><div class="ava">${av}</div>${fr&&fr.image_url?`<img class="fr" src="${esc(fr.image_url)}" alt="">`:''}</div>
+    ${g.gm?'<i class="pcgm">GM</i>':''}
+    <div class="pcb pcs"><h4>Status</h4>${bars}<div style="margin-top:.8cqw">ฆ่ามอน <b>${(+st.kills||0).toLocaleString('en-US')}</b></div>${tt?`<div style="color:#444">${esc(tt[1])}</div>`:''}</div>
+    <div class="pcch">${lob}</div>
+    <div class="pcb pct"><h4>สถิติเวลาที่เอาตัวละครขึ้นจอ</h4><div class="pctime">${fmtDur(d.screen_sec)}</div><div class="pcnote">นับตอนปล่อยตัวละครลงจอ</div></div>
+    ${self?'<button class="pced" data-pcedit>✏️ แก้ไขชื่อ / ไอคอน</button>':''}
+  </div>`;
+  const box=pcEl.querySelector('.pcch');box.appendChild(pcChEl);
+  const o=outfitFor(d.worn||{});PCH.setChar(o.ch);PCH.setOutfit(o.list);
+  PCON=true;pcEl.classList.add('on')}
 $('#prof').onclick=()=>openProfileCard();
 /* นับเวลาที่ตัวละครอยู่บนจอ (ส่งขึ้นเซิร์ฟเวอร์ทุก ~30 วิ ตอนปล่อยตัวละครลงจอ) */
 let SPT=Date.now();
