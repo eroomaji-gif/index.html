@@ -942,7 +942,7 @@ async function ensureChars(ids,force){
   await Promise.all(ids.filter(id=>id>0).map(async id=>{try{
     const have=CD[id];
     if(have){if(!force&&Date.now()-(chk[id]||0)<60000)return;
-      const r=await sb.from('cg_items').select('rev:char_data->>rev').eq('id',id).maybeSingle();chk[id]=Date.now();
+      const r=await sb.from('cg_items').select('rev:char_rev').eq('id',id).maybeSingle();chk[id]=Date.now();
       if(!r.error&&r.data&&(r.data.rev==null||String(r.data.rev)===String(have.rev)))return}
     const r=await sb.from('cg_items').select('char_data').eq('id',id).maybeSingle();
     if(r.data&&r.data.char_data){CD[id]=r.data.char_data;chk[id]=Date.now()}else if(r.data&&!r.error){CD[id]={type:'none',rev:0};chk[id]=Date.now()}
@@ -1418,7 +1418,13 @@ function outfitFor(e,rows){
 /* แคช + โหลดล่วงหน้าการ์ดโปรไฟล์ (stale-while-revalidate): กดแล้วขึ้นข้อมูลครบทันที แล้วค่อยอัปเดตเงียบ ๆ */
 window.PCC=window.PCC||{};const PCF={},pcKey=u=>u?String(u):'self';
 function pcFetch(uid){const k=pcKey(uid);if(PCF[k])return PCF[k];const t0=performance.now();
-  return PCF[k]=rpc('cg_profile_card',uid?{p_uid:+uid}:{}).then(d=>{if(d)window.PCC[k]={t:Date.now(),d};console.info('[cg_profile_card]',k,Math.round(performance.now()-t0)+'ms');return d}).finally(()=>{delete PCF[k]})}
+  return PCF[k]=rpc('cg_profile_card_fast',uid?{p_uid:+uid}:{}).then(async d=>{
+    if(d)await pcChars(d.items);
+    if(d)window.PCC[k]={t:Date.now(),d};console.info('[cg_profile_card]',k,Math.round(performance.now()-t0)+'ms');return d}).finally(()=>{delete PCF[k]})}
+/* การ์ดโปรไฟล์ไม่ส่งไฟล์ตัวละคร (หลาย MB) มาด้วยแล้ว: โหลดแยกเฉพาะตัวที่ยังไม่มีในแคช หรือ rev เปลี่ยน */
+function pcChars(items){return Promise.all((items||[]).filter(i=>i&&(i.slot==='character'||i.slot==='effect')).map(async i=>{
+  const have=CD[i.id];if(have&&(i.rev==null||String(i.rev)===String(have.rev)))return;
+  try{const cd=await rpc('cg_char_data',{p_item:+i.id});if(cd)CD[i.id]=cd}catch(e){}}))}
 function pcPrefetch(uid){const c=window.PCC[pcKey(uid)];if(c&&Date.now()-c.t<30000)return;pcFetch(uid).catch(()=>{})}
 async function openProfileCard(uid){
   const my=++PCT,self=!uid,k=pcKey(uid);pcEl.classList.toggle('fr',!self);
