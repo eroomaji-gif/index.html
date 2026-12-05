@@ -1306,8 +1306,12 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .pctime{font-size:3.6cqw;font-weight:800;margin:1.6cqw 0 .6cqw;color:#2c2c6c;line-height:1.25}
 .pcnote{font-size:2.3cqw;color:#444;font-weight:500;line-height:1.3}
 .pced{top:calc(100% + 10px);left:50%;transform:translateX(-50%);border:2px solid #fff;background:#ffe600;color:#16162a;border-radius:999px;box-shadow:0 3px 10px rgba(0,0,0,.3);padding:7px 18px;font:inherit;font-size:12px;font-weight:700;white-space:nowrap}
-.fpop{position:absolute;right:8px;bottom:calc(150px + env(safe-area-inset-bottom,0px));z-index:50;width:196px;background:#fff;border:2px solid #000;border-radius:6px;padding:7px 8px;box-shadow:0 4px 14px rgba(0,0,0,.35);display:none;color:#111;animation:fpIn .22s ease-out}
-.fpop.on{display:block}
+.fpop{position:absolute;right:8px;bottom:calc(150px + env(safe-area-inset-bottom,0px));z-index:50;width:196px;background:#fff;border:2px solid #000;border-radius:6px;padding:7px 8px;box-shadow:0 4px 14px rgba(0,0,0,.35);display:block;color:#111;transform:translateX(calc(100% + 24px));transition:transform .38s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+.fpop.on{transform:none;pointer-events:auto}.fpop.inst{transition:none}
+.fpop .cd{position:relative;width:22px;height:22px;flex:none;align-self:center}.fpop .cd svg{width:100%;height:100%;transform:rotate(-90deg)}
+.fpop .cd circle{fill:none;stroke-width:3}.fpop .cd .bg{stroke:#ddd}.fpop .cd .ar{stroke:#ff3b30;stroke-dasharray:50.27;stroke-dashoffset:0}
+.fpop.on .cd .ar{animation:fpcd 5s linear forwards}@keyframes fpcd{to{stroke-dashoffset:50.27}}
+.fpop .cd i{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:10px;font-weight:700}
 @keyframes fpIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .fpop .t{display:flex;align-items:center;gap:8px;min-width:0}
 .fpop .ava{width:42px;height:42px;flex:none;position:relative}
@@ -1378,7 +1382,7 @@ function closeFrAdd(){fadEl.classList.remove('on');try{$('#frIn').blur()}catch(e
 function paintFriends(){
   const f=FR.friends||[],inc=FR.incoming||[],out=FR.outgoing||[];
   const incH=inc.length?`<div class="fsec">คำขอเป็นเพื่อน (${inc.length})</div>`+inc.map(c=>fRow2(c,`<button class="btn gold" data-facc="${c.id}">รับ</button><button class="btn gh" data-fdec="${c.id}">✕</button>`)).join(''):'';
-  const frH=f.length?f.map(c=>fRow2(c,`<button class="fb" data-fprof="${esc(String(c.uid))}" aria-label="ดูโปรไฟล์">${fIc('📄')}</button><button class="fb gold" data-finv="${esc(String(c.uid))}" aria-label="เชิญ">${fIc('📨')}</button><button class="fb red" data-frm="${esc(String(c.uid))}" aria-label="ลบเพื่อน">${fIc('🗑')}</button>`,1)).join(''):(inc.length||out.length?'':`<div class="fempty"><div class="fbig">${fIc('🐾')}</div><b>ยังไม่มีเพื่อน</b><div class="mut">ค้นหาด้วย UID หรือชื่อที่ช่องด้านขวา</div></div>`);
+  const frH=f.length?f.map(c=>fRow2(c,`<button class="fb" data-fprof="${esc(String(c.uid))}" aria-label="ดูโปรไฟล์">${fIc('📄')}</button><button class="fb gold" data-finv="${esc(String(c.uid))}" aria-label="เชิญ">${fIc('📨')}</button><button class="fb" data-fjoin="${esc(String(c.uid))}" aria-label="ขอเข้าร่วมทีม">${fIc('🙋')}</button><button class="fb red" data-frm="${esc(String(c.uid))}" aria-label="ลบเพื่อน">${fIc('🗑')}</button>`,1)).join(''):(inc.length||out.length?'':`<div class="fempty"><div class="fbig">${fIc('🐾')}</div><b>ยังไม่มีเพื่อน</b><div class="mut">ค้นหาด้วย UID หรือชื่อที่ช่องด้านขวา</div></div>`);
   const outH=out.length?`<div class="fsec">ส่งคำขอแล้ว · รอตอบรับ</div>`+out.map(c=>fRow2(c,`<button class="btn gh" data-frm="${esc(String(c.uid))}">ยกเลิก</button>`)).join(''):'';
   const keep=sheetEl.dataset.v==='friends'&&sheetEl.classList.contains('on')&&document.getElementById('frIn');
   const hadFocus=keep&&document.activeElement===document.getElementById('frIn');
@@ -1426,7 +1430,8 @@ sheetEl.addEventListener('input',e=>{if(e.target.id!=='frIn')return;frQ=e.target
 const frClick=e=>{
   if(e.target.closest('[data-fsug]')){SUG=null;frQ='';const i=$('#frIn');if(i)i.value='';paintSuggest();return}
   if(e.target.closest('[data-fadd]'))return openFrAdd();if(e.target.closest('[data-fadx]'))return closeFrAdd();
-  const t=e.target.closest('[data-finv],[data-fprof],[data-freq],[data-facc],[data-fdec],[data-frm]');if(!t)return;const d=t.dataset;
+  const t=e.target.closest('[data-finv],[data-fjoin],[data-fprof],[data-freq],[data-facc],[data-fdec],[data-frm]');if(!t)return;const d=t.dataset;
+  if(d.fjoin)return window.tmRequestJoin?tmRequestJoin(d.fjoin):toast('ระบบทีมยังไม่พร้อม');
   if(d.finv)return window.tmInvite?tmInvite(d.finv):toast('ระบบเชิญยังไม่พร้อม');
   if(d.fprof)return openProfileCard(d.fprof);
   if(d.freq)return guard(async()=>{const r=await rpc('cg_friend_request',{p_uid:+d.freq});toast(r&&r.status==='accepted'?'เป็นเพื่อนกันแล้ว 🎉':'ส่งคำขอเป็นเพื่อนแล้ว');FR=await rpc('cg_friend_list');paintFriends()});
@@ -1440,18 +1445,23 @@ sheetEl.addEventListener('click',frClick);fadEl.addEventListener('click',frClick
    ระบบเชิญเข้าทีมในอนาคต: เรียก fPop({key:'inv'+id, label:'เชิญคุณ', name, av, onYes(){...}, onNo(){...}}) ได้เลย */
 const FPQ=[],FPSEEN=new Set();let FPCUR=null;
 const fpEl=(()=>{const d=document.createElement('div');d.className='fpop';d.id='fpop';
-  d.innerHTML='<i class="q" id="fpq"></i><div class="t"><div class="ava" id="fpAva"></div><div class="nm" id="fpNm"></div></div><div class="b"><span class="lb" id="fpLb"></span><span class="bt"><button class="no" data-fpn aria-label="ปฏิเสธ">✕</button><button class="ok" data-fpy aria-label="ยอมรับ">✓</button></span></div>';
+  d.innerHTML='<i class="q" id="fpq"></i><div class="t"><div class="ava" id="fpAva"></div><div class="nm" id="fpNm"></div></div><div class="b"><span class="lb" id="fpLb"></span><span class="bt"><span class="cd"><svg viewBox="0 0 22 22"><circle class="bg" cx="11" cy="11" r="8"/><circle class="ar" cx="11" cy="11" r="8"/></svg><i id="fpCdn">5</i></span><button class="no" data-fpn aria-label="ปฏิเสธ">✕</button><button class="ok" data-fpy aria-label="ยอมรับ">✓</button></span></div>';
   ($('#app')||$('main')||document.body).appendChild(d);return d})();
+let FPTM=0,FPIV=0;
 function fPopShow(){
   if(FPCUR||!FPQ.length){const q=$('#fpq');if(q){q.textContent='+'+FPQ.length;q.classList.toggle('on',FPQ.length>0&&!!FPCUR)}return}
   FPCUR=FPQ.shift();
   $('#fpAva').innerHTML=avHTML({nm:FPCUR.name||'?',av:FPCUR.av||''});$('#fpNm').textContent=FPCUR.name||'?';$('#fpLb').textContent=FPCUR.label||'';
-  fpEl.classList.add('on');const q=$('#fpq');q.textContent='+'+FPQ.length;q.classList.toggle('on',FPQ.length>0)}
+  fpEl.classList.remove('on','inst');void fpEl.offsetWidth;fpEl.classList.add('on');   /* เลื่อนเข้าจากขอบขวา */
+  const q=$('#fpq');q.textContent='+'+FPQ.length;q.classList.toggle('on',FPQ.length>0);
+  let left=5;$('#fpCdn').textContent=left;clearInterval(FPIV);clearTimeout(FPTM);
+  FPIV=setInterval(()=>{if(--left>0)$('#fpCdn').textContent=left},1000);
+  FPTM=setTimeout(()=>{if(FPCUR)fPopDone(false)},5000)}   /* ไม่กดอะไรครบ 5 วิ → เลื่อนกลับออกขอบขวา แล้วขึ้นอันถัดไป */
 function fPop(o){if(!o||!o.key||FPSEEN.has(o.key))return;FPSEEN.add(o.key);FPQ.push(o);fPopShow()}
-function fPopDone(){fpEl.classList.remove('on');FPCUR=null;setTimeout(fPopShow,180)}
+function fPopDone(instant){clearTimeout(FPTM);clearInterval(FPIV);if(instant)fpEl.classList.add('inst');fpEl.classList.remove('on');FPCUR=null;setTimeout(()=>{fpEl.classList.remove('inst');fPopShow()},instant?80:450)}
 fpEl.addEventListener('click',e=>{
   const y=e.target.closest('[data-fpy]'),n=e.target.closest('[data-fpn]');if(!y&&!n||!FPCUR)return;
-  const c=FPCUR;fPopDone();try{const r=(y?c.onYes:c.onNo)&&(y?c.onYes:c.onNo)();if(r&&r.catch)r.catch(er=>toast(er.message||'ไม่สำเร็จ',1))}catch(er){toast(er.message||'ไม่สำเร็จ',1)}});
+  const c=FPCUR;fPopDone(!!n);try{const r=(y?c.onYes:c.onNo)&&(y?c.onYes:c.onNo)();if(r&&r.catch)r.catch(er=>toast(er.message||'ไม่สำเร็จ',1))}catch(er){toast(er.message||'ไม่สำเร็จ',1)}});
 function fNotify(){
   (FR.incoming||[]).forEach(c=>fPop({key:'fr'+c.id,label:'ขอเพิ่มเพื่อน',name:c.name,av:c.av,
     onYes:async()=>{await rpc('cg_friend_respond',{p_id:+c.id,p_accept:true});FR=await rpc('cg_friend_list');toast('รับเป็นเพื่อนแล้ว');const d=$('#fdot');if(d)d.classList.toggle('hidden',!(FR.incoming||[]).length);if(sheetEl.querySelector('.f2'))paintFriends()},
@@ -2282,24 +2292,48 @@ function tmLeave(){
   placeMain(false);teamBtn&&teamBtn.classList.remove('act');homeBtn&&homeBtn.classList.add('act')}
 
 /* ---------- เชิญเพื่อน ---------- */
+function sendTo(uid,ev,pl){const c=sb.channel('inv:'+uid);
+  c.subscribe(st=>{if(st==='SUBSCRIBED'){c.send({type:'broadcast',event:ev,payload:pl}).catch(()=>{});setTimeout(()=>{try{sb.removeChannel(c)}catch(e){}},2000)}})}
+const meInfo=()=>{const w=who();return{from:String(myN()),name:w.nm+(w.gm?' [GM]':''),av:w.av,id:Date.now()+'_'+Math.random().toString(36).slice(2,6)}};
+const teamFull=()=>TM.slots.filter(Boolean).length+1>=TM_MAX;
 window.tmInvite=function(uid){
   if(!sb||!U)return;
   if(!TM.on)tmEnter();
-  const full=TM.slots.filter(Boolean).length+1>=TM_MAX;if(full)return toast('ทีมเต็มแล้ว (สูงสุด '+TM_MAX+' คน)',1);
-  const w=who(),pl={team:TM.team,from:String(myN()),name:w.nm+(w.gm?' [GM]':''),av:w.av,id:Date.now()+'_'+Math.random().toString(36).slice(2,6)};
-  const c=sb.channel('inv:'+uid);
-  c.subscribe(st=>{if(st==='SUBSCRIBED'){c.send({type:'broadcast',event:'invite',payload:pl}).catch(()=>{});setTimeout(()=>{try{sb.removeChannel(c)}catch(e){}},2000)}});
+  if(teamFull())return toast('ทีมเต็มแล้ว (สูงสุด '+TM_MAX+' คน)',1);
+  sendTo(uid,'invite',{...meInfo(),team:TM.team});
   closeSheet();setTimeout(()=>toast('ส่งคำเชิญแล้ว'),250)};
+const REQ={};   /* uid ที่เราขอเข้าทีมไป (รอเขาตอบรับ) */
+window.tmRequestJoin=function(uid){
+  if(!sb||!U)return;
+  REQ[String(uid)]=Date.now();sendTo(uid,'joinreq',meInfo());
+  closeSheet();setTimeout(()=>toast('ส่งคำขอเข้าร่วมทีมแล้ว'),250)};
+async function fromFriend(from){
+  const isF=()=>(FR.friends||[]).some(f=>String(f.uid)===String(from));   /* รับเฉพาะจากเพื่อน */
+  if(!isF()){try{FR=await rpc('cg_friend_list')}catch(e){}}
+  return isF()}
 async function onInvite(p){
-  if(!p||!p.team||String(p.from)===String(myN()))return;
-  const isF=()=>(FR.friends||[]).some(f=>String(f.uid)===String(p.from));   /* รับเฉพาะคำเชิญจากเพื่อน */
-  if(!isF()){try{FR=await rpc('cg_friend_list')}catch(e){}if(!isF())return}
+  if(!p||!p.team||String(p.from)===String(myN())||!(await fromFriend(p.from)))return;
   fPop({key:'tinv'+p.id,label:'เชิญเข้าทีม',name:p.name,av:p.av,
-    onYes(){if(TM.on&&TM.team===String(p.team))return;if(TM.on)tmLeave();tmEnter(p.team)},
+    onYes(){if(TM.on&&TM.team===String(p.team))return;if(TM.on)tmLeave();tmEnter(p.team)},   /* กดยอมรับ → ไปอยู่ทีมของเขา */
     onNo(){}})}
+async function onJoinReq(p){
+  if(!p||String(p.from)===String(myN())||!(await fromFriend(p.from)))return;
+  fPop({key:'tjr'+p.id,label:'ขอเข้าร่วมทีม',name:p.name,av:p.av,
+    onYes(){   /* กดยอมรับ → เขามาอยู่ทีมของเรา (ถ้ายังไม่มีทีมก็เปิดทีมให้เลย) */
+      if(!TM.on)tmEnter();
+      if(teamFull())return toast('ทีมเต็มแล้ว (สูงสุด '+TM_MAX+' คน)',1);
+      sendTo(p.from,'accept',{from:String(myN()),team:TM.team})},
+    onNo(){}})}
+function onAccept(p){
+  if(!p||!p.team||!REQ[String(p.from)]||Date.now()-REQ[String(p.from)]>120000)return;
+  delete REQ[String(p.from)];
+  if(TM.on&&TM.team===String(p.team))return;if(TM.on)tmLeave();tmEnter(p.team)}
 window.tmInit=function(){
   if(TM.inv||!sb||!U||!sb.channel)return;
-  TM.inv=sb.channel('inv:'+myN()).on('broadcast',{event:'invite'},({payload})=>onInvite(payload)).subscribe()};
+  TM.inv=sb.channel('inv:'+myN())
+    .on('broadcast',{event:'invite'},({payload})=>onInvite(payload))
+    .on('broadcast',{event:'joinreq'},({payload})=>onJoinReq(payload))
+    .on('broadcast',{event:'accept'},({payload})=>onAccept(payload)).subscribe()};
 
 /* ---------- ผูกปุ่ม ---------- */
 if(teamBtn)teamBtn.onclick=()=>{if(!TM.on)tmEnter()};
