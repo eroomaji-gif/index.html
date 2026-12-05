@@ -967,10 +967,11 @@ function jwt(){try{const b=T.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b+'='.repeat((4-b.length%4)%4)),c=>c.charCodeAt(0))))}catch(e){return{}}}
 let MYN=null; /* ชื่อจากเซิร์ฟเวอร์ (ตาราง cg_names): {has_name,name,free_used,cards} — null = ยังไม่ได้ติดตั้ง SQL */
 async function loadMyName(){try{const r=await sb.rpc('cg_my_name');MYN=r.error?null:r.data}catch(e){MYN=null}}
+const gmSplit=n=>{n=String(n==null?'':n);const g=/\[GM\]\s*$/.test(n);return{nm:g?n.replace(/\s*\[GM\]\s*$/,''):n,gm:g}};
 function who(){ /* ชื่อ/ไอคอนที่ผู้เล่นตั้งเอง (user_metadata.nick / game_avatar) — ไม่ดึงชื่อหรือรูปจาก Google/อีเมลมาแสดงอีก */
   const j=jwt(),m=Object.assign({},j.user_metadata,(U&&U.user_metadata)||{});
   const id=String((U&&U.id)||j.sub||''),n=id?parseInt(id.replace(/-/g,'').slice(0,8),16)%90000000+10000000:0;
-  const nm=(MYN&&MYN.name)||('ผู้เล่น'+(n?String(n).slice(-4):'')),av=String(m.game_avatar||'');
+  const nm=gmSplit((MYN&&MYN.name)||('ผู้เล่น'+(n?String(n).slice(-4):''))).nm,av=String(m.game_avatar||'');
   return{av,nm}}
 function avHTML(w){const u=/^(https?:|data:)/.test(w.av);
   return `<span${u||!w.av?'':' style="font-size:22px"'}>${esc(u||!w.av?w.nm.charAt(0).toUpperCase():w.av)}</span>`+(u?`<img src="${esc(w.av)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`:'')}
@@ -1034,7 +1035,7 @@ sheetEl.addEventListener('click',e=>{
   if(b){pavSel=b.dataset.pav;sheetEl.querySelectorAll('[data-pav]').forEach(x=>x.classList.toggle('on',x===b));return}
   if(!e.target.closest('#pnSave'))return;
   guard(async()=>{
-    const inp=$('#pnIn'),nn=inp?inp.value.trim():'',chg=!!(MYN&&inp&&!inp.disabled&&nn!==MYN.name);
+    const inp=$('#pnIn'),nn=inp?inp.value.trim():'',chg=!!(MYN&&inp&&!inp.disabled&&nn!==gmSplit(MYN.name).nm);
     if(chg&&MYN.free_used&&!pnArm){pnArm=true;$('#pnSave').textContent='ยืนยันใช้บัตร 1 ใบ';return toast('กดอีกครั้งเพื่อยืนยันการใช้บัตรเปลี่ยนชื่อ')}
     if(chg){const r=await sb.rpc('cg_set_name',{p_name:nn});if(r.error)throw new Error(r.error.message);MYN=r.data}
     if(pavSel!==pavInit){const u=await sb.auth.updateUser({data:{game_avatar:pavSel}});if(u.error)throw u.error;if(u.data&&u.data.user)U=u.data.user}
@@ -1221,48 +1222,164 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .fempty{text-align:center;padding:0 12px 12px}
 .fme{display:flex;justify-content:space-between;align-items:center;background:#fff;border-radius:14px;padding:8px 12px;margin-bottom:8px;font-size:13px}
 .fme b{font-family:ui-monospace,monospace;letter-spacing:.5px;-webkit-user-select:text;user-select:text}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:start}
+.f2c{background:rgba(255,255,255,.55);border-radius:14px;padding:8px;min-width:0;max-height:52vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.f2c h3{font-size:13px;margin:0 0 6px;display:flex;align-items:center;justify-content:space-between;gap:4px}
+.f2c h3 small{font-weight:600;color:var(--mut)}
+.f2c .fme{padding:6px 8px;font-size:11px;margin-bottom:6px}
+.f2c .fld{font-size:13px;padding:7px 8px}
+.f2c .fsec{margin:8px 0 4px}
+.frow2{background:#fff;border-radius:12px;padding:6px;margin-bottom:6px}
+.frow2 .top2{display:flex;align-items:center;gap:6px;min-width:0}
+.frow2 .ava{width:32px;height:32px;flex:none;position:relative}
+.frow2 .tx{flex:1;min-width:0}.frow2 .tx b,.frow2 .tx small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.frow2 .tx b{font-size:12px}.frow2 .tx small{font-size:10px;color:var(--mut)}
+.frow2 .acts{display:flex;gap:4px;margin-top:5px;flex-wrap:wrap}
+.frow2 .btn{flex:1;padding:5px 6px;font-size:11px;min-width:0;white-space:nowrap}
+.f2c .mut{font-size:12px}
+.frow2 .btn.pbtn{flex:none;width:30px;padding:5px 0}
+.gmtag{font-style:normal;font-size:9px;font-weight:800;background:#ffd23f;color:#3a2a00;border-radius:4px;padding:1px 4px;vertical-align:middle}
+.pfrm{position:absolute;inset:calc(var(--frp) * -1);width:calc(100% + var(--frp) * 2);height:calc(100% + var(--frp) * 2);object-fit:contain;pointer-events:none;z-index:2}
+.pcw{position:absolute;inset:0;z-index:55;display:none;padding:calc(104px + env(safe-area-inset-top,0px)) 8px 0}
+.pcw.on{display:block}
+.pcbg{position:absolute;inset:0}
+.pcbox{position:relative;width:100%;max-height:calc(100% - 150px);overflow:auto;background:rgba(255,255,255,.84);border:2px solid #fff;border-radius:10px;padding:10px 8px 8px;box-shadow:0 6px 22px rgba(0,0,0,.4);color:#16162a;animation:fpIn .2s ease-out}
+.pcx{position:absolute;top:4px;right:4px;z-index:5;width:26px;height:26px;border:2px solid #16162a;background:#ff1a1a;color:#fff;font-weight:900;font-size:13px;line-height:1;padding:0;border-radius:4px}
+.pcg{display:grid;grid-template-columns:1.2fr 1fr;gap:6px;margin-top:14px}
+.pcb{position:relative;border:2px solid #16162a;border-radius:4px;background:rgba(255,255,255,.4);padding:6px 7px;min-width:0;font-size:12px;line-height:1.45}
+.pctop{display:flex;align-items:center;gap:6px;min-width:0;padding:2px 0 2px 22px}
+.pctop .avw{width:48px;height:48px;--frp:19px;margin:0 20px 0 0}
+.pctop .pcb{flex:1;min-width:0}
+.pcb h4{font-size:12px;margin:0 0 3px;font-weight:800}
+.pcnm{font-weight:800;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pcb .gmtag{position:absolute;top:-11px;right:6px;font-size:12px;padding:2px 8px;border:2px solid #16162a;border-radius:6px}
+.pcbar{display:grid;grid-template-columns:44px 1fr 26px;align-items:center;gap:4px;font-size:10px;margin:2px 0}
+.pcbar i{display:block;height:6px;border-radius:3px;background:rgba(0,0,0,.18);overflow:hidden}.pcbar i b{display:block;height:100%}
+.pcbar span:last-child{text-align:right}
+.pcch{height:190px;display:flex;align-items:center;justify-content:center;padding:2px}
+.pcch img{max-width:100%;max-height:100%;object-fit:contain}
+.pctime{font-size:17px;font-weight:800;margin:6px 0 2px;color:#2c2c6c}
+.pcnote{font-size:10px;color:#555}
+.pced{display:block;margin:8px auto 0;border:2px solid #16162a;background:#ffe600;color:#16162a;border-radius:6px;padding:5px 14px;font:inherit;font-size:12px;font-weight:700}
+.fpop{position:absolute;right:8px;bottom:calc(150px + env(safe-area-inset-bottom,0px));z-index:50;width:196px;background:#fff;border:2px solid #000;border-radius:6px;padding:7px 8px;box-shadow:0 4px 14px rgba(0,0,0,.35);display:none;color:#111;animation:fpIn .22s ease-out}
+.fpop.on{display:block}
+@keyframes fpIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.fpop .t{display:flex;align-items:center;gap:8px;min-width:0}
+.fpop .ava{width:42px;height:42px;flex:none;position:relative}
+.fpop .nm{flex:1;min-width:0;background:#e5e5e5;border:1px solid #999;border-radius:5px;padding:5px 6px;font-size:12px;font-weight:700;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fpop .b{display:flex;align-items:center;justify-content:space-between;margin-top:6px;gap:6px}
+.fpop .lb{font-size:12px;font-weight:700;min-width:0}
+.fpop .bt{display:flex;gap:6px;flex:none}
+.fpop .bt button{width:30px;height:26px;border:2px solid #000;font-size:16px;font-weight:900;line-height:1;padding:0;font-family:inherit}
+.fpop .bt .no{background:#ff1a1a;color:#000}.fpop .bt .ok{background:#ffe600;color:#000}
+.fpop .q{position:absolute;top:-9px;left:-9px;background:#ff3b30;color:#fff;border-radius:10px;font-size:11px;font-weight:700;padding:1px 6px;display:none}
+.fpop .q.on{display:block}
 </style>`);
 const fIc=e=>`<span class="uim" data-e="${e}">${e}</span>`;
 const myUid=()=>U?parseInt(String(U.id).replace(/-/g,'').slice(0,8),16)%90000000+10000000:'-';
 const fRow=(c,act)=>`<div class="row frow"><div class="ava">${avHTML({nm:c.name||'?',av:c.av||''})}</div><div class="tx"><b>${esc(c.name)}</b><small>UID: ${esc(String(c.uid))}</small></div>${act||''}</div>`;
 async function fdotRefresh(force){
   if(!sb||(!force&&Date.now()-fdotAt<60000))return;fdotAt=Date.now();
-  try{const r=await sb.rpc('cg_friend_list');if(r.error||!r.data)return;FR=r.data;const d=$('#fdot');if(d)d.classList.toggle('hidden',!(FR.incoming||[]).length)}catch(e){}}
+  try{const r=await sb.rpc('cg_friend_list');if(r.error||!r.data)return;FR=r.data;const d=$('#fdot');if(d)d.classList.toggle('hidden',!(FR.incoming||[]).length);fNotify()}catch(e){}}
 $('#bF').onclick=()=>drawFriends(true);
+const fRow2=(c,act,prof)=>{const g=gmSplit(c.name);return `<div class="frow2"><div class="top2"${prof?` data-fprof="${esc(String(c.uid))}" style="cursor:pointer"`:''}><div class="ava">${avHTML({nm:g.nm||'?',av:c.av||''})}</div><div class="tx"><b>${esc(g.nm)}${g.gm?' <i class="gmtag">GM</i>':''}</b><small>UID: ${esc(String(c.uid))}</small></div></div>${act?`<div class="acts">${act}</div>`:''}</div>`};
+const FMAX=200;
 function paintFriends(){
   const f=FR.friends||[],inc=FR.incoming||[],out=FR.outgoing||[];
-  const incH=inc.length?`<div class="fsec">คำขอเป็นเพื่อน (${inc.length})</div>`+inc.map(c=>fRow(c,`<button class="btn gold" data-facc="${c.id}">รับ</button><button class="btn gh" data-fdec="${c.id}">ปฏิเสธ</button>`)).join(''):'';
-  const frH=f.length?`<div class="fsec">เพื่อนของฉัน (${f.length}/100)</div>`+f.map(c=>fRow(c,`<button class="btn gh" data-frm="${esc(String(c.uid))}">ลบ</button>`)).join(''):'';
-  const outH=out.length?`<div class="fsec">ส่งคำขอแล้ว · รอตอบรับ</div>`+out.map(c=>fRow(c,`<button class="btn gh" data-frm="${esc(String(c.uid))}">ยกเลิก</button>`)).join(''):'';
-  const emp=(!f.length&&!inc.length&&!out.length)?`<div class="fempty"><div class="fbig">${fIc('🐾')}</div><b>ยังไม่มีเพื่อน</b><div class="mut">กด “เพิ่มเพื่อน” แล้วค้นหาด้วย UID หรือชื่อได้เลย</div></div>`:'';
-  openSheet(`<h2>🤝 เพื่อน<button class="x" data-x>✕</button></h2><div class="bar" style="margin:0 0 4px"><button class="btn gold" data-fadd>${fIc('👋')} เพิ่มเพื่อน</button></div>${incH}${frH}${outH}${emp}`)}
+  const incH=inc.length?`<div class="fsec">คำขอเป็นเพื่อน (${inc.length})</div>`+inc.map(c=>fRow2(c,`<button class="btn gold" data-facc="${c.id}">รับ</button><button class="btn gh" data-fdec="${c.id}">ปฏิเสธ</button>`)).join(''):'';
+  const frH=f.length?f.map(c=>fRow2(c,`<button class="btn gh pbtn" data-fprof="${esc(String(c.uid))}" aria-label="ดูโปรไฟล์">👤</button><button class="btn gold" data-finv="${esc(String(c.uid))}">เชิญ</button><button class="btn gh" data-frm="${esc(String(c.uid))}">ลบ</button>`,1)).join(''):(inc.length||out.length?'':`<div class="fempty"><div class="fbig">${fIc('🐾')}</div><b>ยังไม่มีเพื่อน</b><div class="mut">ค้นหาด้วย UID หรือชื่อที่ช่องด้านขวา</div></div>`);
+  const outH=out.length?`<div class="fsec">ส่งคำขอแล้ว · รอตอบรับ</div>`+out.map(c=>fRow2(c,`<button class="btn gh" data-frm="${esc(String(c.uid))}">ยกเลิก</button>`)).join(''):'';
+  openSheet(`<h2>🤝 เพื่อน<button class="x" data-x>✕</button></h2>
+  <div class="f2">
+    <div class="f2c"><h3>เพื่อนทั้งหมด <small>${f.length}/${FMAX}</small></h3>${incH}${frH}${outH}</div>
+    <div class="f2c"><h3>เพิ่มเพื่อนใหม่</h3>
+      <div class="fme"><span>UID ของคุณ</span><b>${myUid()}</b></div>
+      <input class="fld" id="frIn" placeholder="UID (8 หลัก) / ชื่อ" autocomplete="off" value="${esc(frQ)}" style="-webkit-user-select:text;user-select:text;caret-color:auto">
+      <div id="frRes"><p class="mut">พิมพ์ UID 8 หลัก หรือชื่ออย่างน้อย 2 ตัวอักษร</p></div>
+    </div>
+  </div>`);
+  if(frQ.length>=2)frSearch(frQ)}
 async function drawFriends(reload){
-  if(reload){openSheet(`<h2>🤝 เพื่อน<button class="x" data-x>✕</button></h2><p class="mut">กำลังโหลด...</p>`);
+  if(reload){frQ='';frSeq++;openSheet(`<h2>🤝 เพื่อน<button class="x" data-x>✕</button></h2><p class="mut">กำลังโหลด...</p>`);
     try{FR=await rpc('cg_friend_list')}catch(e){toast(e.message||'โหลดรายชื่อเพื่อนไม่สำเร็จ',1);closeSheet();return}}
   fdotAt=Date.now();const d=$('#fdot');if(d)d.classList.toggle('hidden',!(FR.incoming||[]).length);paintFriends()}
-function drawFriendAdd(){
-  frQ='';frSeq++;
-  openSheet(`<h2>👋 เพิ่มเพื่อน<button class="x" data-x>✕</button></h2>
-  <div class="fme"><span>UID ของคุณ</span><b>${myUid()}</b></div>
-  <input class="fld" id="frIn" placeholder="ค้นหาด้วย UID (8 หลัก) หรือชื่อเพื่อน" autocomplete="off" style="-webkit-user-select:text;user-select:text;caret-color:auto">
-  <div id="frRes"><p class="mut">พิมพ์ UID 8 หลัก หรือชื่อเพื่อนอย่างน้อย 2 ตัวอักษร</p></div>
-  <div class="bar"><button class="btn gh" data-fback>← กลับ</button></div>`)}
 const REL={self:'<button class="btn gh" disabled>คุณ</button>',friend:'<button class="btn gh" disabled>เป็นเพื่อนแล้ว</button>',sent:'<button class="btn gh" disabled>ส่งคำขอแล้ว</button>'};
 function paintFrRes(list,q){const box=$('#frRes');if(!box)return;
-  box.innerHTML=list.length?list.map(c=>fRow(c,REL[c.rel]||`<button class="btn gold" data-freq="${esc(String(c.uid))}">${c.rel==='received'?'รับเป็นเพื่อน':'เพิ่ม'}</button>`)).join(''):`<p class="mut">ไม่พบผู้เล่นที่ตรงกับ “${esc(q)}”</p>`}
+  box.innerHTML=list.length?list.map(c=>fRow2(c,REL[c.rel]||`<button class="btn gold" data-freq="${esc(String(c.uid))}">${c.rel==='received'?'รับเป็นเพื่อน':'เพิ่ม'}</button>`)).join(''):`<p class="mut">ไม่พบผู้เล่นที่ตรงกับ “${esc(q)}”</p>`}
 async function frSearch(q){const my=++frSeq;
-  if(q.length<2){const b=$('#frRes');if(b)b.innerHTML='<p class="mut">พิมพ์ UID 8 หลัก หรือชื่อเพื่อนอย่างน้อย 2 ตัวอักษร</p>';return}
+  if(q.length<2){const b=$('#frRes');if(b)b.innerHTML='<p class="mut">พิมพ์ UID 8 หลัก หรือชื่ออย่างน้อย 2 ตัวอักษร</p>';return}
   try{const r=await rpc('cg_friend_search',{p_q:q});if(my!==frSeq)return;paintFrRes(r||[],q)}
   catch(e){if(my!==frSeq)return;const b=$('#frRes');if(b)b.innerHTML=`<p class="mut">ค้นหาไม่สำเร็จ: ${esc(e.message||'')}</p>`}}
 sheetEl.addEventListener('input',e=>{if(e.target.id!=='frIn')return;frQ=e.target.value.trim();clearTimeout(frT);frT=setTimeout(()=>frSearch(frQ),350)});
 sheetEl.addEventListener('click',e=>{
-  const t=e.target.closest('[data-fadd],[data-fback],[data-freq],[data-facc],[data-fdec],[data-frm]');if(!t)return;const d=t.dataset;
-  if(d.fadd!==undefined)return drawFriendAdd();
-  if(d.fback!==undefined)return drawFriends(true);
-  if(d.freq)return guard(async()=>{const r=await rpc('cg_friend_request',{p_uid:+d.freq});toast(r&&r.status==='accepted'?'เป็นเพื่อนกันแล้ว 🎉':'ส่งคำขอเป็นเพื่อนแล้ว');await frSearch(frQ)});
+  const t=e.target.closest('[data-finv],[data-fprof],[data-freq],[data-facc],[data-fdec],[data-frm]');if(!t)return;const d=t.dataset;
+  if(d.finv)return toast('ระบบเชิญยังไม่เปิดใช้งาน');
+  if(d.fprof)return openProfileCard(d.fprof);
+  if(d.freq)return guard(async()=>{const r=await rpc('cg_friend_request',{p_uid:+d.freq});toast(r&&r.status==='accepted'?'เป็นเพื่อนกันแล้ว 🎉':'ส่งคำขอเป็นเพื่อนแล้ว');FR=await rpc('cg_friend_list');paintFriends()});
   if(d.facc||d.fdec)return guard(async()=>{await rpc('cg_friend_respond',{p_id:+(d.facc||d.fdec),p_accept:!!d.facc});FR=await rpc('cg_friend_list');toast(d.facc?'รับเป็นเพื่อนแล้ว':'ปฏิเสธแล้ว');drawFriends()});
   if(d.frm){if(frArm!==d.frm){frArm=d.frm;const o=t.textContent;t.textContent='แน่ใจไหม?';setTimeout(()=>{if(frArm===d.frm){frArm=null;if(t.isConnected)t.textContent=o}},3000);return}
     frArm=null;return guard(async()=>{await rpc('cg_friend_remove',{p_uid:+d.frm});FR=await rpc('cg_friend_list');toast('ลบแล้ว');drawFriends()})}});
+
+/* ===== ป๊อปอัปสี่เหลี่ยมเล็กมุมขวาล่าง: ขอเพิ่มเพื่อน / เชิญคุณ (เข้าคิวทีละอัน) =====
+   ใช้ได้ทั้งในล็อบบี้และตอนเปิดหน้าต่างอื่นอยู่
+   ระบบเชิญเข้าทีมในอนาคต: เรียก fPop({key:'inv'+id, label:'เชิญคุณ', name, av, onYes(){...}, onNo(){...}}) ได้เลย */
+const FPQ=[],FPSEEN=new Set();let FPCUR=null;
+const fpEl=(()=>{const d=document.createElement('div');d.className='fpop';d.id='fpop';
+  d.innerHTML='<i class="q" id="fpq"></i><div class="t"><div class="ava" id="fpAva"></div><div class="nm" id="fpNm"></div></div><div class="b"><span class="lb" id="fpLb"></span><span class="bt"><button class="no" data-fpn aria-label="ปฏิเสธ">✕</button><button class="ok" data-fpy aria-label="ยอมรับ">✓</button></span></div>';
+  ($('#app')||$('main')||document.body).appendChild(d);return d})();
+function fPopShow(){
+  if(FPCUR||!FPQ.length){const q=$('#fpq');if(q){q.textContent='+'+FPQ.length;q.classList.toggle('on',FPQ.length>0&&!!FPCUR)}return}
+  FPCUR=FPQ.shift();
+  $('#fpAva').innerHTML=avHTML({nm:FPCUR.name||'?',av:FPCUR.av||''});$('#fpNm').textContent=FPCUR.name||'?';$('#fpLb').textContent=FPCUR.label||'';
+  fpEl.classList.add('on');const q=$('#fpq');q.textContent='+'+FPQ.length;q.classList.toggle('on',FPQ.length>0)}
+function fPop(o){if(!o||!o.key||FPSEEN.has(o.key))return;FPSEEN.add(o.key);FPQ.push(o);fPopShow()}
+function fPopDone(){fpEl.classList.remove('on');FPCUR=null;setTimeout(fPopShow,180)}
+fpEl.addEventListener('click',e=>{
+  const y=e.target.closest('[data-fpy]'),n=e.target.closest('[data-fpn]');if(!y&&!n||!FPCUR)return;
+  const c=FPCUR;fPopDone();try{const r=(y?c.onYes:c.onNo)&&(y?c.onYes:c.onNo)();if(r&&r.catch)r.catch(er=>toast(er.message||'ไม่สำเร็จ',1))}catch(er){toast(er.message||'ไม่สำเร็จ',1)}});
+function fNotify(){
+  (FR.incoming||[]).forEach(c=>fPop({key:'fr'+c.id,label:'ขอเพิ่มเพื่อน',name:c.name,av:c.av,
+    onYes:async()=>{await rpc('cg_friend_respond',{p_id:+c.id,p_accept:true});FR=await rpc('cg_friend_list');toast('รับเป็นเพื่อนแล้ว');const d=$('#fdot');if(d)d.classList.toggle('hidden',!(FR.incoming||[]).length);if(sheetEl.querySelector('.f2'))paintFriends()},
+    onNo:async()=>{await rpc('cg_friend_respond',{p_id:+c.id,p_accept:false});FR=await rpc('cg_friend_list');const d=$('#fdot');if(d)d.classList.toggle('hidden',!(FR.incoming||[]).length);if(sheetEl.querySelector('.f2'))paintFriends()}}))}
+setInterval(()=>{if(!document.hidden&&typeof U!=='undefined'&&U)fdotRefresh(true)},12000);
+
+/* ===== การ์ดโปรไฟล์ (แตะชื่อมุมซ้ายบน / ปุ่ม 👤 ในรายชื่อเพื่อน) · ข้อมูลจาก cg_profile_card ===== */
+const fmtDur=s=>{s=Math.floor(+s||0);const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?`${h} ชม. ${m} นาที`:m?`${m} นาที`:`${s} วินาที`};
+const pcEl=(()=>{const d=document.createElement('div');d.className='pcw';d.id='pcard';($('#app')||document.body).appendChild(d);return d})();
+let PCT=0;
+function closeProfileCard(){PCT++;pcEl.classList.remove('on');pcEl.innerHTML=''}
+pcEl.addEventListener('click',e=>{
+  if(e.target.closest('[data-pcx]'))return closeProfileCard();
+  if(e.target.closest('[data-pcedit]')){closeProfileCard();return loadMyName().then(openProfileEdit)}});
+async function openProfileCard(uid){
+  const my=++PCT,self=!uid;
+  pcEl.innerHTML='<div class="pcbg" data-pcx></div><div class="pcbox"><button class="pcx" data-pcx aria-label="ปิด">✕</button><p class="mut" style="margin:14px 4px 6px">กำลังโหลด...</p></div>';pcEl.classList.add('on');
+  let d;try{d=await rpc('cg_profile_card',self?{}:{p_uid:+uid})}catch(e){if(my!==PCT)return;closeProfileCard();toast((e&&e.message)||'โหลดโปรไฟล์ไม่สำเร็จ',1);return}
+  if(my!==PCT||!d)return;
+  if(self)d.xp=Math.max(+d.xp||0,XP||0);
+  paintProfileCard(d,self)}
+function paintProfileCard(d,self){
+  const g=gmSplit(d.name),eq=d.equipped||{},fr=eq.frame,pf=eq.profile,ch=eq.character,st=d.stats||{};
+  const xp=+d.xp||0,l=lvOf(xp),max=l>=LV_MAX,need=max?0:Math.max(0,LV_T[l+1]-xp);
+  const WD=(window.WheelAPI&&window.WheelAPI.data)||{},wp=(WD.weapons||[])[st.weapon],tt=(WD.titles||[]).filter(t=>(+st.kills||0)>=t[0]).pop();
+  const av=pf&&pf.image_url?uiMedia(pf.image_url):avHTML({nm:g.nm||'?',av:d.av||''});
+  const cover=ch&&ch.image_url?ch.image_url:DEFCARD.image_url;
+  const wI=wp?(/^(https?:|data:|blob:|\/)/.test(wp.i||'')?'':(wp.i||'')+' '):'';
+  const bars=[['HP','hp','#e0405a'],['Status','status','#e6b84a'],['เกราะ','armor','#5fbf6a'],['พลัง','mana','#3ec6e0']].map(b=>{const v=Math.max(0,Math.min(100,Math.round(+st[b[1]]||0)));return`<div class="pcbar"><span>${b[0]}</span><i><b style="width:${v}%;background:${b[2]}"></b></i><span>${v}</span></div>`}).join('');
+  pcEl.innerHTML=`<div class="pcbg" data-pcx></div><div class="pcbox"><button class="pcx" data-pcx aria-label="ปิด">✕</button>
+  <div class="pcg">
+    <div class="pctop"><div class="avw"><div class="ava">${av}</div>${fr&&fr.image_url?`<img class="pfrm" src="${esc(fr.image_url)}" alt="">`:''}</div>
+      <div class="pcb">${g.gm?'<i class="gmtag">GM</i>':''}<div class="pcnm">${esc(g.nm)}</div><div><b>LV.${l}</b></div><div>${max?'เลเวลสูงสุดแล้ว':'อีก '+fmtXP(need)+' XP เลเวลถัดไป'}</div></div></div>
+    <div class="pcb"><h4>Status</h4>${bars}<div style="margin-top:3px">ฆ่ามอน <b>${(+st.kills||0).toLocaleString('en-US')}</b>${tt?' · '+esc(tt[1]):''}</div><div>อาวุธ: ${wp?esc(wI+wp.n):'-'}</div></div>
+    <div class="pcb pcch"><img src="${esc(cover)}" alt="" draggable="false"></div>
+    <div class="pcb"><h4>สถิติเวลาที่เอาตัวละครขึ้นจอ</h4><div class="pctime">${fmtDur(d.screen_sec)}</div><div class="pcnote">นับตอนปล่อยตัวละครลงจอ</div></div>
+  </div>${self?'<button class="pced" data-pcedit>✏️ แก้ไขชื่อ / ไอคอน</button>':''}</div>`;
+  pcEl.classList.add('on')}
+$('#prof').onclick=()=>openProfileCard();
+/* นับเวลาที่ตัวละครอยู่บนจอ (ส่งขึ้นเซิร์ฟเวอร์ทุก ~30 วิ ตอนปล่อยตัวละครลงจอ) */
+let SPT=Date.now();
+setInterval(()=>{const now=Date.now(),dt=Math.min(65,Math.round((now-SPT)/1000));SPT=now;
+  if(!out||typeof U==='undefined'||!U||!sb)return;try{sb.rpc('cg_screen_ping',{p_sec:dt}).then(()=>{},()=>{})}catch(e){}},30000);
 
 /* ===== กิจกรรม: เควสแบบสคริปต์ (แอดมินกำหนดเงื่อนไข + รางวัล) ===== */
 const QMET={kills:'ฆ่ามอน',login_days:'เข้าเล่น (วัน)',emotes:'ใช้อีโมท',hugs:'กอด',taps:'แตะตัวละคร',release_pet:'ปล่อยตัวเล็ก',own_items:'มีไอเทม',crystals:'มีคริสตัล'};
@@ -2049,7 +2166,7 @@ const dg=doGet;doGet=async function(id,free){
   if(!isCard(id))return dg(id,free);
   if(free)return toast('บัตรใบนี้ได้จากกิจกรรมเท่านั้น',1);
   return guard(async()=>{await rpc('cg_buy',{p_item:id});await loadMyName();await refreshState(true);paintShopIfOpen();toast('ได้บัตรแล้ว ตอนนี้มี '+(MYN?MYN.cards:'?')+' ใบ')})};
-$('#prof').onclick=async()=>{await loadMyName();openProfileEdit()};
+$('#prof').onclick=()=>openProfileCard();
 })();
   </script>
   
