@@ -906,7 +906,7 @@ function parkSize(){const b=document.querySelector('.sizebar');if(b&&b.parentNod
 function openSettings(){
   openSheet(`<h2>⚙️ ตั้งค่า<button class="x" data-x>✕</button></h2>
   <div class="setcard"><b>ตัวละครเล็กบนหน้าจอ</b><p class="mut">ปรับขนาดตัวละครที่เดินบนหน้าจอ และล็อกไม่ให้ลากตัวละครในล็อบบี้</p><div id="sbSlot"></div></div>
-  <div class="setcard"><b>บัญชี</b><p class="mut">ออกจากระบบแล้วจะกลับไปหน้าเข้าสู่ระบบ</p><button class="btn red" id="setOut" style="width:100%">🚪 ออกจากระบบ</button></div>`);
+  <div class="setcard"><b>บัญชี</b><p class="mut">ออกจากระบบแล้วจะกลับไปหน้าเข้าสู่ระบบ</p><button class="btn red" id="setOut" style="width:auto;padding:5px 12px;font-size:12px;border-radius:10px">🚪 ออกจากระบบ</button></div>`);
   $('#sbSlot').appendChild(document.querySelector('.sizebar'));sheetEl.dataset.v='set';
   $('#setOut').onclick=()=>{if(confirm('ออกจากระบบใช่ไหม?'))$('#lpOut').onclick()}}
 $('#bSet').onclick=openSettings;
@@ -1364,9 +1364,9 @@ $('#bF').onclick=()=>drawFriends(true);
 const fRow2=(c,act,prof)=>{const g=gmSplit(c.name);return `<div class="frow3"><div class="frl"${prof?` data-fprof="${esc(String(c.uid))}" style="cursor:pointer"`:''}>${pfAva(c.pf,c.fr,g.nm,c.av,30)}<div class="frbn" style="${fBn(c.bn)}"><b>${esc(g.nm)}${g.gm?' <i class="gmtag">GM</i>':''}</b><small>UID: ${esc(String(c.uid))}</small></div></div>${act?`<div class="acts">${act}</div>`:''}</div>`};
 const FMAX=200;
 const fadEl=(()=>{const d=document.createElement('div');d.className='fad';d.id='fad';
-  d.innerHTML=`<div class="fhd"><button class="fback" data-fadx aria-label="ย้อนกลับ">${fIc('🔙')}</button><div class="fh">${fIc('👋')}<b>เพิ่มเพื่อนใหม่</b></div></div><div class="fsrch"><input id="frIn" placeholder="UID / User" autocomplete="off"><span>🔍</span></div><div class="flist" id="frRes"></div>`;
+  d.innerHTML='';
   ($('#app')||document.body).appendChild(d);return d})();
-function openFrAdd(){const i=$('#frIn');i.value=frQ;fadEl.classList.add('on');
+function openFrAdd(){const i=$('#frIn');if(i)i.focus();return;fadEl.classList.add('on');
   if(frQ.length>=2)frSearch(frQ);else $('#frRes').innerHTML=`<p class="mut">UID ของคุณ <b>${myUid()}</b><br>พิมพ์ UID 8 หลัก หรือชื่ออย่างน้อย 2 ตัวอักษร</p>`;
   setTimeout(()=>{try{i.focus()}catch(e){}},80)}
 function closeFrAdd(){fadEl.classList.remove('on');try{$('#frIn').blur()}catch(e){}}
@@ -1377,12 +1377,14 @@ function paintFriends(){
   const outH=out.length?`<div class="fsec">ส่งคำขอแล้ว · รอตอบรับ</div>`+out.map(c=>fRow2(c,`<button class="btn gh" data-frm="${esc(String(c.uid))}">ยกเลิก</button>`)).join(''):'';
   const keep=sheetEl.dataset.v==='friends'&&sheetEl.classList.contains('on')&&document.getElementById('frIn');
   const hadFocus=keep&&document.activeElement===document.getElementById('frIn');
-  openSheet(`<div class="f1"><div class="fhd"><button class="fback" data-x aria-label="ย้อนกลับ">${fIc('🔙')}</button><div class="fh">${fIc('🤝')}<b>เพื่อนทั้งหมด</b><span class="fcnt">${f.length}/${FMAX}</span></div><button class="fbadd" data-fadd aria-label="เพิ่มเพื่อนใหม่">${fIc('👋')}</button></div>
-    <div class="flist">${incH}${frH}${outH}</div></div>`);
+  openSheet(`<div class="f2w"><div class="fpn"><div class="fhd"><button class="fback" data-x aria-label="ย้อนกลับ">${fIc('🔙')}</button><div class="fh">${fIc('🤝')}<b>เพื่อนทั้งหมด</b><span class="fcnt">${f.length}/${FMAX}</span></div></div>
+    <div class="flist">${incH}${frH}${outH}</div></div>
+    <div class="fpn"><div class="fhd"><div class="fh">${fIc('👋')}<b>เพิ่มเพื่อน</b></div><button class="fbadd" data-fsug aria-label="สุ่มรายชื่อใหม่">${fIc('🔄')}</button></div>
+    <div class="fsrch"><input id="frIn" value="${esc(frQ)}" placeholder="UID / ชื่อ" autocomplete="off"><span>🔍</span></div><div class="flist" id="frRes"></div></div></div>`);
   sheetEl.dataset.v='friends';veil.classList.add('vclr');
   setTimeout(()=>{(FR.friends||[]).slice(0,8).forEach((c,i)=>setTimeout(()=>{if(sheetEl.dataset.v==='friends')pcPrefetch(c.uid)},i*250))},300);
   if(hadFocus){const i=document.getElementById('frIn');if(i){i.focus();try{i.setSelectionRange(i.value.length,i.value.length)}catch(e){}}}
-  if(fadEl.classList.contains('on')&&frQ.length>=2)frSearch(frQ)}
+  if(frQ.length>=2)frSearch(frQ);else paintSuggest()}
 async function drawFriends(reload){
   if(reload){frQ='';frSeq++;paintFriends();   /* เปิดป๊อปอัพทันที ไม่รอเซิร์ฟเวอร์ */
     const my=frSeq;
@@ -1391,15 +1393,33 @@ async function drawFriends(reload){
     catch(e){if(my===frSeq&&sheetEl.dataset.v==='friends')toast(e.message||'โหลดรายชื่อเพื่อนไม่สำเร็จ',1);return}}
   fdotAt=Date.now();const d=$('#fdot');if(d)d.classList.toggle('hidden',!(FR.incoming||[]).length);paintFriends()}
 const REL={self:'<button class="btn gh" disabled>คุณ</button>',friend:'<button class="btn gh" disabled>เพื่อน ✓</button>',sent:'<button class="btn gh" disabled>ส่งแล้ว</button>'};
+/* เพื่อนแนะนำ: สุ่มผู้เล่นในระบบ — ใช้ RPC cg_friend_suggest ถ้ามี ไม่มีก็สุ่มค้นหาด้วยคำสั้นๆ แทน */
+let SUG=null,sugBusy=false;
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+async function loadSuggest(){
+  if(sugBusy)return;sugBusy=true;let list=null;
+  try{try{const r=await sb.rpc('cg_friend_suggest',{p_n:8});if(!r.error&&Array.isArray(r.data))list=r.data}catch(e){}
+    if(!list){const pool=['an','er','in','on','es','ar','en','al','ma','ra','te','st','ka','na','ko','ji','12','23','34','45','56','67','78','89','90','01','มา','นา','คุ','โม','ส','ก'];
+      const rs=await Promise.allSettled(shuf(pool).slice(0,5).map(q=>rpc('cg_friend_search',{p_q:q})));
+      const seen=new Set();list=[];rs.forEach(x=>{if(x.status==='fulfilled')(x.value||[]).forEach(c=>{if(!seen.has(c.uid)){seen.add(c.uid);list.push(c)}})})}
+    SUG=shuf(list)}catch(e){SUG=[]}
+  sugBusy=false;paintSuggest()}
+function paintSuggest(){
+  const box=document.getElementById('frRes');if(!box||frQ.length>=2)return;
+  if(SUG===null){box.innerHTML='<p class="mut">กำลังโหลดเพื่อนแนะนำ...</p>';loadSuggest();return}
+  const fs=new Set((FR.friends||[]).map(c=>String(c.uid))),os=new Set((FR.outgoing||[]).map(c=>String(c.uid)));
+  const list=SUG.filter(c=>c.rel!=='self'&&c.rel!=='friend'&&!fs.has(String(c.uid))&&String(c.uid)!==String(myUid())).slice(0,8);
+  box.innerHTML='<div class="fsec">เพื่อนแนะนำ</div>'+(list.length?list.map(c=>fRow2(c,(os.has(String(c.uid))?REL.sent:REL[c.rel])||`<button class="${c.rel==='received'?'btn gold':'fb gold'}" data-freq="${esc(String(c.uid))}" aria-label="เพิ่มเพื่อน">${c.rel==='received'?'รับเป็นเพื่อน':'➕'}</button>`)).join(''):'<p class="mut">ยังไม่มีรายชื่อแนะนำ ลองพิมพ์ UID หรือชื่อเพื่อค้นหา</p>')}
 function paintFrRes(list,q){const box=$('#frRes');if(!box)return;
   box.innerHTML=list.length?list.map(c=>fRow2(c,REL[c.rel]||`<button class="${c.rel==='received'?'btn gold':'fb gold'}" data-freq="${esc(String(c.uid))}" aria-label="เพิ่มเพื่อน">${c.rel==='received'?'รับเป็นเพื่อน':'➕'}</button>`)).join(''):`<p class="mut">ไม่พบผู้เล่นที่ตรงกับ “${esc(q)}”</p>`}
 async function frSearch(q){const my=++frSeq;
-  if(q.length<2){const b=$('#frRes');if(b)b.innerHTML='<p class="mut">พิมพ์ UID 8 หลัก หรือชื่ออย่างน้อย 2 ตัวอักษร</p>';return}
+  if(q.length<2){paintSuggest();return}
   try{const r=await rpc('cg_friend_search',{p_q:q});if(my!==frSeq)return;paintFrRes(r||[],q)}
   catch(e){if(my!==frSeq)return;const b=$('#frRes');if(b)b.innerHTML=`<p class="mut">ค้นหาไม่สำเร็จ: ${esc(e.message||'')}</p>`}}
 sheetEl.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('[data-fprof]');if(t)pcPrefetch(t.dataset.fprof)});
-fadEl.addEventListener('input',e=>{if(e.target.id!=='frIn')return;frQ=e.target.value.trim();clearTimeout(frT);frT=setTimeout(()=>frSearch(frQ),350)});
+sheetEl.addEventListener('input',e=>{if(e.target.id!=='frIn')return;frQ=e.target.value.trim();clearTimeout(frT);frT=setTimeout(()=>frSearch(frQ),350)});
 const frClick=e=>{
+  if(e.target.closest('[data-fsug]')){SUG=null;frQ='';const i=$('#frIn');if(i)i.value='';paintSuggest();return}
   if(e.target.closest('[data-fadd]'))return openFrAdd();if(e.target.closest('[data-fadx]'))return closeFrAdd();
   const t=e.target.closest('[data-finv],[data-fprof],[data-freq],[data-facc],[data-fdec],[data-frm]');if(!t)return;const d=t.dataset;
   if(d.finv)return toast('ระบบเชิญยังไม่เปิดใช้งาน');
@@ -1549,7 +1569,7 @@ function questCard(q){
 async function drawActivity(){
   openSheet('<h2>📅 กิจกรรม<button class="x" data-x>✕</button></h2><p class="mut">กำลังโหลด...</p>');
   await flushQE();await loadSQ();
-  openSheet(`<h2>📅 กิจกรรม<button class="x" data-x>✕</button></h2>${scQ.map(questCard).join('')||'<p class="mut">ยังไม่มีเควสกิจกรรม</p>'}`)}
+  openSheet(`<h2>📅 กิจกรรม<button class="x" data-x>✕</button></h2>${scQ.filter(q=>!q.claimed).sort((a,b)=>b.id-a.id).map(questCard).join('')||'<p class="mut">ยังไม่มีเควสกิจกรรม</p>'}`)}
 $('#bAct').onclick=drawActivity;
 sheetEl.addEventListener('click',e=>{const b=e.target.closest('[data-sq]');if(!b)return;const id=+b.dataset.sq;
   guard(async()=>{const r=await rpc('cg_claim_script_quest',{p_quest:id});await flushQE();await refreshState(true);const x=await xpSync();await loadSQ();drawActivity();
@@ -2305,6 +2325,11 @@ $('#prof').onclick=()=>openProfileCard();
   
 <style id="landscapeCss">
 /* ===== เลย์เอาต์แนวนอน (ใช้เมื่อหน้าจอกว้างกว่าสูง) · อยู่ท้ายสุดเพื่อทับสไตล์เดิม ===== */
+/* เพื่อน: แบ่งครึ่งเป็น 2 กล่องแยกกัน (ซ้าย=เพื่อนทั้งหมด · ขวา=เพิ่มเพื่อน + เพื่อนแนะนำ) */
+#sheet[data-v="friends"]{background:none!important;border:0!important;box-shadow:none!important;overflow:visible!important;padding:0!important}
+#sheet[data-v="friends"] .f2w{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#sheet[data-v="friends"] .fpn{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;padding:10px 8px;border-radius:20px;border:2px solid rgba(255,255,255,.9);background:linear-gradient(160deg,rgba(246,243,252,.95),rgba(226,222,244,.93));box-shadow:0 8px 28px rgba(20,20,60,.4)}
+#sheet[data-v="friends"] .fpn .flist{flex:1}
 @media (orientation:landscape){
 :root{--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sbt:env(safe-area-inset-bottom,0px)}
 .app{width:100vw;max-width:none;height:100dvh;max-height:none}
@@ -2341,8 +2366,10 @@ $('#prof').onclick=()=>openProfileCard();
 .popft{grid-area:ft;flex-direction:column;justify-content:center;align-items:stretch;margin-top:0;gap:12px}
 .popft .pr{align-self:center}.popact{flex:none;flex-direction:column}
 /* แผ่นเมนูทั่วไป */
-.sheet{left:0;right:0;margin:0 auto;width:min(94%,700px);max-height:92%;border-radius:20px 20px 0 0}
-.sheet .grid:not(.g4){grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}
+.sheet{left:0;right:0;top:0;bottom:0;margin:auto;width:min(350px,92%);height:fit-content;max-height:min(300px,86%);border-radius:18px;padding-bottom:14px;transform:scale(.94);opacity:0;pointer-events:none;transition:transform .2s,opacity .2s}
+.sheet.on{transform:none;opacity:1;pointer-events:auto}
+.sheet.szdrag{opacity:0!important;transition:none}.veil.szdrag{opacity:0!important;transition:none}
+.sheet .grid:not(.g4){grid-template-columns:repeat(auto-fill,minmax(90px,1fr))}
 /* เพื่อน / แอดเพื่อน / การ์ดโปรไฟล์: ขยายให้พอดีจอแนวนอน */
 #sheet[data-v="friends"]{left:0;right:0;margin:0 auto;width:min(94%,820px);top:4%;height:92%;border-radius:20px}
 .fad{padding-top:calc(8px + var(--st));padding-left:max(14px,calc(50% - 380px));padding-right:max(14px,calc(50% - 380px))}
@@ -2373,6 +2400,18 @@ $('#prof').onclick=()=>openProfileCard();
   }
   ap();
   if(mq.addEventListener)mq.addEventListener('change',ap);else mq.addListener(ap);
+})();
+</script>
+<script>
+/* ลากแถบปรับขนาดตัวเล็ก: หน้าต่างตั้งค่าล่องหนชั่วคราวให้เห็นตัวละครข้างหลัง แล้วกลับมาเมื่อปล่อยนิ้ว */
+(function(){
+  var down=false,hid=false,sh=document.getElementById('sheet'),vl=document.getElementById('veil');
+  function on(){if(hid)return;hid=true;sh.classList.add('szdrag');vl.classList.add('szdrag')}
+  function off(){down=false;if(!hid)return;hid=false;sh.classList.remove('szdrag');vl.classList.remove('szdrag')}
+  document.addEventListener('pointerdown',function(e){down=!!(e.target&&e.target.id==='size')},true);
+  document.addEventListener('input',function(e){if(down&&e.target&&e.target.id==='size')on()},true);
+  ['pointerup','pointercancel','touchend','touchcancel','mouseup'].forEach(function(ev){document.addEventListener(ev,off,true)});
+  addEventListener('blur',off);
 })();
 </script>
 </body>
