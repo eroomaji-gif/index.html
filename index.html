@@ -2316,6 +2316,8 @@ function chatOpen(){
   setTimeout(()=>{try{inp.focus()}catch(e){}},50)}
 function chatClose(){if(CH.win){CH.win.remove();CH.win=null}}
 function chatToggle(){CH.win?chatClose():chatOpen()}
+/* แตะที่ไหนก็ได้นอกหน้าต่างแชท (ยกเว้นปุ่มเครื่องบินที่สลับเปิด/ปิดเอง) → ปิดแชท */
+document.addEventListener('pointerdown',e=>{if(!CH.win)return;const t=e.target;if(CH.win.contains(t)||(t.closest&&t.closest('.tmchat')))return;chatClose()},true);
 function chatSend(){
   const inp=CH.win&&CH.win.querySelector('input');if(!inp||!TM.on)return;
   const txt=inp.value.trim().slice(0,200);if(!txt)return;
