@@ -185,12 +185,15 @@ textarea.fld{min-height:96px;resize:vertical;font-family:ui-monospace,Menlo,Cons
   <button class="cta" id="cta">ปล่อยตัวละครลงจอ</button>
   <div class="pet" id="pet"></div>
   <footer class="nav"><button class="act"><span>🏠</span>หน้าหลัก</button><button data-t="ทีม"><span>👥</span>ทีม</button><button id="bAct"><span>📅</span>กิจกรรม<i class="dot hidden" id="adot"></i></button><button id="bSet"><span>⚙️</span>ตั้งค่า</button></footer>
+  <div class="gp" id="gp"><div class="gpv" id="gpv"><div class="gpt" id="gpt"></div><div class="gpd" id="gpd"></div></div><div class="gpb"><button type="button" id="gpSel">เลือก</button><button type="button" id="gpGo">เริ่ม</button></div></div>
   <div id="wheel"></div>
   <div class="veil" id="veil"></div><div class="sheet" id="sheet"></div>
   <div class="shopWin" id="shopWin"><div class="shopTabs" id="shopTabs"></div><div class="shopBox"><span class="shopLbl" id="shopLbl"></span><button class="shopX" data-shopx aria-label="ปิด">✕</button><div class="shopBody" id="shopBody"><div class="grid" id="shopGrid"></div></div></div></div>
   <div class="pop" id="pop"><div class="popbox"><div class="pophd"><b id="popName"></b><button class="px" data-px aria-label="ปิด">✕</button></div><div class="popimg" id="popImg"><img alt=""><div class="ch popch" id="popCh"></div><span class="pophint">👆 แตะ / ลากตัวละครเพื่อลองเล่นก่อนซื้อ</span></div><div class="popft" id="popFt"></div></div></div>
   <div class="toast" id="toast"></div>
 </main>
+<div id="gmPick"><div class="gmpb"><div class="gmph"><b>🎮 เลือกเกม</b><button type="button" id="gmPx" aria-label="ปิด">✕</button></div><div class="gmpg" id="gmPg"></div></div></div>
+<div id="gmPlay"><iframe id="gmFr" allow="fullscreen; autoplay; gamepad" allowfullscreen></iframe><div id="gmLd">กำลังโหลดเกม...</div><button type="button" id="gmX" aria-label="ออกจากเกม">✕</button></div>
 <style id="lpCss">
 #lp{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;background:#020617;font-family:"Prompt","Noto Sans Thai",system-ui,sans-serif;overflow:hidden;color:#1e293b}
 #lp .bg{position:absolute;inset:0;background:#020617}
@@ -1650,7 +1653,7 @@ async function softDelete(id){
   if(r.error)throw new Error(r.error.message)}
 async function drawAdmin(){
   const st=sheetEl.scrollTop,sig=admTab+':'+((edit&&edit.id)||0)+':'+((qEdit&&qEdit.id)||0);
-  const tabs=[['items','ไอเทม'],['tap','เอฟเฟกต์กด'],['ch','ตัวละคร'],['pk','แพ็กคริสตัล'],['qs','เควส'],['lv','เลเวล'],['ord','ออเดอร์'],['nm','ชื่อ/บัตร'],['ui','รูป/วิดีโอ']];
+  const tabs=[['items','ไอเทม'],['tap','เอฟเฟกต์กด'],['ch','ตัวละคร'],['pk','แพ็กคริสตัล'],['qs','เควส'],['lv','เลเวล'],['ord','ออเดอร์'],['nm','ชื่อ/บัตร'],['gm','เกม'],['ui','รูป/วิดีโอ']];
   let body='';
   if(admTab==='items'){
     const all=await AC('items',()=>adminItems(false));
@@ -1770,6 +1773,22 @@ async function drawAdmin(){
     body=`<p class="mut">เลือกรูปหรือวิดีโอเพื่อแทนที่ได้ทันที · วิดีโอเล่นวนซ้ำอัตโนมัติ (ไม่มีเสียง) · ไฟล์ไม่เกิน 50MB · กด “คืนค่า” เพื่อกลับไปแบบเดิม</p>`+UIS.map(x=>{const u=UI[x[0]]||'';
       return`<div class="row"><div class="uip">${u?uiMedia(u):`<span>${x[2]||'🖼️'}</span>`}</div><div class="tx"><b>${esc(x[1])}</b><small>${u?(isVid(u)?'วิดีโอ (วนซ้ำ)':'รูปภาพ'):'ค่าเริ่มต้น'}</small></div>
       <label class="btn gh" style="margin:0">เลือกไฟล์<input type="file" hidden accept="image/*,video/*" data-uifile="${x[0]}"></label>${u?`<button class="btn red" data-uirst="${x[0]}">คืนค่า</button>`:''}</div>`}).join('')+`<p class="mut">รูปโปรไฟล์/กรอบ/แบนเนอร์ที่แจกหรือขายในร้าน เพิ่มได้ที่แท็บ “ไอเทม” โดยเลือกหมวดให้ตรง</p>`}
+  else if(admTab==='gm'){
+    await gmLoad();
+    const ti='-webkit-user-select:text;user-select:text;caret-color:auto';
+    const bt=(k,t)=>{const o=GMB[k]||{};return`<div class="row" style="flex-direction:column;align-items:stretch"><b>${t}</b>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center"><label class="mut">สีพื้น <input type="color" data-gc="${k}:c" value="${o.c||GMDEF[k].c}"></label><label class="mut">สีตัวอักษร <input type="color" data-gc="${k}:t" value="${o.t||GMDEF[k].t}"></label></div>
+      <div class="bar"><label class="btn gh" style="margin:0">🖼 รูปพื้นหลังปุ่ม<input type="file" hidden accept="image/*" data-gbimg="${k}"></label>${o.i?`<button class="btn red" data-gbrst="${k}">ลบรูป</button>`:''}<button class="btn" data-gbsave="${k}">บันทึกสี</button><button class="btn gh" data-gbdef="${k}">คืนค่าเดิม</button></div></div>`};
+    body=`<p class="mut">อัปโหลดเกมเป็นไฟล์ .html / .htm · เกมจะโผล่ในช่องพรีวิวหน้าล็อบบี้ (เลื่อนทีละเกมอัตโนมัติถ้ามีมากกว่า 1) · ไฟล์ไม่เกิน 50MB</p>
+    <div class="row" style="flex-direction:column;align-items:stretch"><b>➕ เพิ่มเกม</b>
+      <input class="fld" id="gm_t" placeholder="ชื่อเกม" style="${ti}">
+      <label class="mut">ไฟล์เกม (.html / .htm)<input class="fld" id="gm_f" type="file" accept=".html,.htm,text/html"></label>
+      <label class="mut">รูปหน้าปก (ไม่ใส่ก็ได้)<input class="fld" id="gm_i" type="file" accept="image/*"></label>
+      <div class="bar"><button class="btn" data-gm-add>＋ เพิ่มเกม</button></div></div>`+
+    (GM.length?GM.map((g,i)=>`<div class="row"><div class="uip">${g.thumb?uiMedia(g.thumb):'<span>🎮</span>'}</div><div class="tx"><b>${esc(g.title)}</b><small>${g.thumb?'มีรูปปก':'ยังไม่มีรูปปก'}</small></div>
+      <label class="btn gh" style="margin:0">รูปปก<input type="file" hidden accept="image/*" data-gm-cover="${esc(g.id)}"></label>
+      <button class="btn gh" data-gm-up="${esc(g.id)}" ${i?'':'disabled'}>↑</button><button class="btn gh" data-gm-dn="${esc(g.id)}" ${i<GM.length-1?'':'disabled'}>↓</button><button class="btn red" data-gm-del="${esc(g.id)}">ลบ</button></div>`).join(''):'<p class="mut">ยังไม่มีเกม</p>')+
+    `<b style="display:block;margin:14px 0 6px">🎨 พื้นหลังปุ่ม</b>`+bt('sel','ปุ่ม “เลือก” (ส้ม)')+bt('go','ปุ่ม “เริ่ม” (เหลือง)')}
   else if(admTab==='nm'){
     body=`<div class="row" style="flex-direction:column;align-items:stretch"><b>🎫 แจกบัตรเปลี่ยนชื่อ</b>
     <small class="mut">ใส่ UID 8 หลักของผู้เล่น (เห็นในการ์ดหน้าล็อกอิน) และจำนวนใบ · ใส่ค่าติดลบเพื่อหักคืน</small>
@@ -2172,6 +2191,90 @@ sheetEl.addEventListener('change',e=>{const i=e.target.closest&&e.target.closest
 sheetEl.addEventListener('click',e=>{const b=e.target.closest('[data-uirst]');if(!b||!isAdmin)return;guard(async()=>{await uiReset(b.dataset.uirst);drawAdmin()})});
 if(!OVL)uiApply();
 
+/* ===== แผงเลือกเกมหน้าล็อบบี้ + แท็บแอดมิน “เกม” · เก็บใน app_settings คีย์ gm_games / gm_btn ===== */
+let GM=[],GMB={},gmI=0,gmTm=null,gmBlob=null;
+const GMDEF={sel:{c:'#ff7a00',t:'#ffffff'},go:{c:'#ffd400',t:'#2b2d4f'}};
+try{const c=JSON.parse(localStorage.getItem('gm_cache')||'{}');GM=Array.isArray(c.g)?c.g:[];GMB=c.b||{}}catch(e){}
+function gmCache(){try{localStorage.setItem('gm_cache',JSON.stringify({g:GM,b:GMB}))}catch(e){}}
+async function gmPut(key,val){const r=await sb.from('app_settings').upsert({key,value:typeof val==='string'?val:JSON.stringify(val),updated_at:new Date().toISOString()});if(r.error)throw new Error(r.error.message)}
+async function gmLoad(){try{const r=await sb.from('app_settings').select('key,value').in('key',['gm_games','gm_btn']);if(r.error)return;
+  let g=[],b={};(r.data||[]).forEach(o=>{try{if(o.key==='gm_games')g=JSON.parse(o.value)||[];else b=JSON.parse(o.value)||{}}catch(e){}});
+  GM=Array.isArray(g)?g:[];GMB=b;gmCache();gmRender();gmBtns()}catch(e){}}
+function gmBtns(){[['sel','#gpSel'],['go','#gpGo']].forEach(([k,s])=>{const el=$(s);if(!el)return;const o=GMB[k]||{};
+  el.style.backgroundColor=o.c||GMDEF[k].c;el.style.color=o.t||GMDEF[k].t;el.style.backgroundImage=o.i?'url("'+String(o.i).replace(/"/g,'%22')+'")':'none'})}
+function gmGo(i,now){const n=GM.length;gmI=n?((i%n)+n)%n:0;const t=$('#gpt');if(!t)return;
+  if(now){const s=t.style.transition;t.style.transition='none';t.style.transform='translateX('+(-gmI*100)+'%)';void t.offsetWidth;t.style.transition=s}
+  else t.style.transform='translateX('+(-gmI*100)+'%)';
+  document.querySelectorAll('#gpd i').forEach((d,j)=>d.classList.toggle('on',j===gmI))}
+function gmAuto(){clearInterval(gmTm);gmTm=null;if(GM.length>1&&!$('#gmPlay').classList.contains('on'))gmTm=setInterval(()=>gmGo(gmI+1),4000)}
+const gmCard=g=>g.thumb?'<img src="'+esc(g.thumb)+'" alt="" draggable="false">':'<div class="gph">🎮</div>';
+function gmRender(){const t=$('#gpt');if(!t)return;
+  t.innerHTML=GM.length?GM.map(g=>'<div class="gps">'+gmCard(g)+'<span class="gpn">'+esc(g.title)+'</span></div>').join(''):'<div class="gps"><div class="gph">🎮<small>ยังไม่มีเกม</small></div></div>';
+  $('#gpd').innerHTML=GM.length>1?GM.map(()=>'<i></i>').join(''):'';
+  gmGo(Math.min(gmI,Math.max(GM.length-1,0)),true);gmAuto()}
+/* ปัดซ้าย/ขวาเพื่อเปลี่ยนเกม */
+(function(){const v=$('#gpv');let x0=null;
+  v.addEventListener('pointerdown',e=>{x0=e.clientX;clearInterval(gmTm)});
+  v.addEventListener('pointerup',e=>{if(x0!==null&&GM.length>1){const d=e.clientX-x0;if(Math.abs(d)>25)gmGo(gmI+(d<0?1:-1))}x0=null;gmAuto()});
+  v.addEventListener('pointercancel',()=>{x0=null;gmAuto()})})();
+/* เลือกเกม */
+function gmPickOpen(){if(!GM.length)return toast('ยังไม่มีเกม'+(isAdmin?' · เพิ่มได้ที่ ควบคุม > เกม':''),1);
+  $('#gmPg').innerHTML=GM.map((g,i)=>'<div class="gmc'+(i===gmI?' cur':'')+'" data-gi="'+i+'">'+gmCard(g)+'<b>'+esc(g.title)+'</b></div>').join('');$('#gmPick').classList.add('on')}
+$('#gpSel').onclick=gmPickOpen;
+$('#gmPx').onclick=()=>$('#gmPick').classList.remove('on');
+$('#gmPick').addEventListener('click',e=>{const c=e.target.closest('[data-gi]');if(c){gmGo(+c.dataset.gi);gmAuto()}if(c||e.target.id==='gmPick')$('#gmPick').classList.remove('on')});
+/* เริ่มเล่น: ดึงไฟล์เกม → ใส่ตัวแปรล็อบบี้ (window.LOBBY) → เปิดใน iframe เต็มจอ */
+function gmVars(g){let w={};try{w=who()||{}}catch(e){}let uid=null;try{uid=(U&&U.id)||null}catch(e){}
+  return{game:{id:g.id,title:g.title},user:{id:uid,name:w.nm||'',gm:!!w.gm,admin:!!isAdmin},crystals:(typeof S!=='undefined'&&S&&S.crystals)||0}}
+async function gmText(g){if(String(g.url).startsWith('db:')){const r=await sb.from('app_settings').select('value').eq('key',g.url.slice(3)).single();if(r.error)throw new Error(r.error.message);return String(r.data.value)}
+  const r=await fetch(g.url);if(!r.ok)throw new Error('โหลดไฟล์เกมไม่ได้ ('+r.status+')');return await r.text()}
+async function gmPlay(){const g=GM[gmI];if(!g)return toast('ยังไม่มีเกม',1);
+  const pl=$('#gmPlay'),fr=$('#gmFr'),ld=$('#gmLd');clearInterval(gmTm);ld.style.display='flex';pl.classList.add('on');
+  try{let t=await gmText(g);
+    const pre='<script>window.LOBBY='+JSON.stringify(gmVars(g)).replace(/</g,'\\u003c')+';window.LOBBY.send=function(t,d){parent.postMessage({lobby:1,type:t,data:d},"*")};window.LOBBY.close=function(){window.LOBBY.send("close")};<\/script>';
+    if(/<head[^>]*>/i.test(t))t=t.replace(/<head[^>]*>/i,m=>m+pre);else if(/<html[^>]*>/i.test(t))t=t.replace(/<html[^>]*>/i,m=>m+pre);else t=pre+t;
+    if(gmBlob)URL.revokeObjectURL(gmBlob);gmBlob=URL.createObjectURL(new Blob([t],{type:'text/html'}));
+    fr.onload=()=>{ld.style.display='none'};fr.src=gmBlob}
+  catch(e){gmClose();toast(e.message||'เปิดเกมไม่สำเร็จ',1)}}
+function gmClose(){const fr=$('#gmFr');fr.onload=null;fr.src='about:blank';$('#gmPlay').classList.remove('on');if(gmBlob){URL.revokeObjectURL(gmBlob);gmBlob=null}gmAuto()}
+$('#gpGo').onclick=gmPlay;$('#gmX').onclick=gmClose;
+addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#gmPlay').classList.contains('on'))gmClose()});
+/* ข้อความจากเกม: LOBBY.send('ชื่อ',ข้อมูล) → ผูกตัวจัดการเองได้ที่ window.gmOnMessage(msg,game) */
+addEventListener('message',e=>{const m=e.data;if(!m||!m.lobby||e.source!==$('#gmFr').contentWindow)return;
+  if(m.type==='close')gmClose();if(typeof window.gmOnMessage==='function'){try{window.gmOnMessage(m,GM[gmI])}catch(x){}}});
+gmRender();gmBtns();
+/* ---- แอดมิน ---- */
+const gmExt=f=>((f.name||'').split('.').pop()||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const gmRnd=()=>Date.now()+'_'+Math.random().toString(36).slice(2,6);
+async function gmUpImg(f){if(!/^image\//.test(f.type))throw new Error('รูปปกต้องเป็นไฟล์ภาพ');if(f.size>50*1048576)throw new Error('ไฟล์ใหญ่เกิน 50MB');
+  const p='gm_img_'+gmRnd()+'.'+(gmExt(f)||'png');const up=await sb.storage.from('login-bg').upload(p,f,{contentType:f.type,cacheControl:'31536000'});
+  if(up.error)throw new Error('อัปโหลดรูปไม่สำเร็จ: '+up.error.message);return sb.storage.from('login-bg').getPublicUrl(p).data.publicUrl}
+async function gmUpGame(f){if(!/\.(html?|xhtml)$/i.test(f.name||'')&&f.type!=='text/html')throw new Error('รองรับเฉพาะไฟล์เกม .html / .htm');if(f.size>50*1048576)throw new Error('ไฟล์ใหญ่เกิน 50MB');
+  const base='gm_'+gmRnd();
+  for(const ct of ['text/html','text/plain']){const r=await sb.storage.from('login-bg').upload(base+'.html',f,{contentType:ct,upsert:true});if(!r.error)return sb.storage.from('login-bg').getPublicUrl(base+'.html').data.publicUrl}
+  const key='gm_file_'+base;await gmPut(key,await f.text());return 'db:'+key}   /* สำรอง: ถ้า bucket ไม่รับไฟล์ html เก็บเป็นข้อความในฐานข้อมูลแทน */
+async function gmDrop(url){try{if(!url)return;if(String(url).startsWith('db:')){await sb.from('app_settings').delete().eq('key',url.slice(3))}
+  else{const m=String(url).match(/\/login-bg\/(.+?)(\?|$)/);if(m)await sb.storage.from('login-bg').remove([decodeURIComponent(m[1])])}}catch(e){}}
+async function gmSaveList(){await gmPut('gm_games',GM);gmCache();gmRender()}
+async function gmSaveBtn(){await gmPut('gm_btn',GMB);gmCache();gmBtns()}
+sheetEl.addEventListener('click',e=>{if(!isAdmin)return;const t=e.target;let b;
+  if(t.closest('[data-gm-add]'))return guard(async()=>{const ti=$('#gm_t').value.trim(),f=$('#gm_f').files[0],im=$('#gm_i').files[0];
+    if(!ti)throw new Error('ใส่ชื่อเกมก่อน');if(!f)throw new Error('เลือกไฟล์เกมก่อน');toast('กำลังอัปโหลด...');
+    const url=await gmUpGame(f),thumb=im?await gmUpImg(im):'';GM.push({id:'g'+gmRnd(),title:ti,url,thumb});await gmSaveList();toast('เพิ่มเกมแล้ว');drawAdmin()});
+  if(b=t.closest('[data-gm-del]'))return guard(async()=>{const g=GM.find(x=>x.id===b.dataset.gmDel);if(!g||!confirm('ลบเกม “'+g.title+'” ?'))return;
+    GM=GM.filter(x=>x!==g);await gmSaveList();gmDrop(g.url);gmDrop(g.thumb);drawAdmin()});
+  if(b=t.closest('[data-gm-up],[data-gm-dn]'))return guard(async()=>{const id=b.dataset.gmUp||b.dataset.gmDn,i=GM.findIndex(x=>x.id===id),j=i+(b.dataset.gmUp?-1:1);
+    if(i<0||j<0||j>=GM.length)return;[GM[i],GM[j]]=[GM[j],GM[i]];await gmSaveList();drawAdmin()});
+  if(b=t.closest('[data-gbsave]'))return guard(async()=>{const k=b.dataset.gbsave,o=GMB[k]||{};
+    o.c=sheetEl.querySelector('[data-gc="'+k+':c"]').value;o.t=sheetEl.querySelector('[data-gc="'+k+':t"]').value;GMB[k]=o;await gmSaveBtn();toast('บันทึกแล้ว');drawAdmin()});
+  if(b=t.closest('[data-gbrst]'))return guard(async()=>{const k=b.dataset.gbrst,o=GMB[k]||{};gmDrop(o.i);delete o.i;GMB[k]=o;await gmSaveBtn();drawAdmin()});
+  if(b=t.closest('[data-gbdef]'))return guard(async()=>{const k=b.dataset.gbdef;gmDrop((GMB[k]||{}).i);delete GMB[k];await gmSaveBtn();toast('คืนค่าเดิมแล้ว');drawAdmin()})});
+sheetEl.addEventListener('change',e=>{if(!isAdmin)return;const i=e.target;let f=i.files&&i.files[0];if(!f)return;
+  if(i.dataset&&i.dataset.gmCover!==undefined){const id=i.dataset.gmCover;i.value='';return guard(async()=>{const g=GM.find(x=>x.id===id);if(!g)return;toast('กำลังอัปโหลด...');
+    const u=await gmUpImg(f);gmDrop(g.thumb);g.thumb=u;await gmSaveList();toast('เปลี่ยนรูปปกแล้ว');drawAdmin()})}
+  if(i.dataset&&i.dataset.gbimg){const k=i.dataset.gbimg;i.value='';return guard(async()=>{toast('กำลังอัปโหลด...');
+    const u=await gmUpImg(f),o=GMB[k]||{};gmDrop(o.i);o.i=u;GMB[k]=o;await gmSaveBtn();toast('เปลี่ยนพื้นหลังปุ่มแล้ว');drawAdmin()})}});
+
 (async function boot(){
   app.classList.add('hidden');
   sb=supabase.createClient(SUPABASE_URL,ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce',storageKey:'lobby-auth'}});
@@ -2183,7 +2286,7 @@ if(!OVL)uiApply();
     try{localStorage.removeItem(POP_KEY)}catch(e){}
     try{window.opener.postMessage({type:'lobby-auth',access_token:s&&s.access_token,refresh_token:s&&s.refresh_token,error:s?null:(err||'no session')},location.origin)}catch(e){}
     setTimeout(()=>window.close(),250);return}
-  if(!OVL){const _c=localStorage.getItem('lp_bg');if(_c)lpSetVideo(_c);lpLoadVideo();uiLoad()}
+  if(!OVL){const _c=localStorage.getItem('lp_bg');if(_c)lpSetVideo(_c);lpLoadVideo();uiLoad();gmLoad()}
   if(err)lpMsg('เข้าสู่ระบบไม่สำเร็จ: '+err,1);
   let s=null;try{s=(await sb.auth.getSession()).data.session}catch(e){}
   if(s){await lpSession(s);if(OVL)await enterGame()}})();
@@ -2785,6 +2888,40 @@ $('#prof').onclick=()=>openProfileCard();
 })();
   </script>
   
+<style id="gmCss">
+/* ===== แผงเลือกเกม (แนวนอน): พรีวิวเลื่อนทีละเกม + ปุ่มเลือก/เริ่ม ===== */
+.gp,#gmPick,#gmPlay{display:none}
+@media (orientation:landscape){.gp{display:flex;flex-direction:column;gap:6px;position:fixed;right:calc(8px + var(--sr,0px));top:44%;width:clamp(150px,16.3vw,250px);z-index:6}}
+.gpv{position:relative;aspect-ratio:2/1;overflow:hidden;border:2px solid #101010;border-radius:5px;background:#1d2a16;box-shadow:0 3px 10px rgba(0,0,0,.45);touch-action:pan-y}
+.gpt{display:flex;height:100%;transition:transform .8s cubic-bezier(.22,.7,.2,1)}
+.gps{position:relative;flex:0 0 100%;height:100%}
+.gps img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.gph{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:26px;color:#cfe6b8;background:linear-gradient(135deg,#2f4a22,#14200e)}
+.gph small{font-size:10px;opacity:.85}
+.gpn{position:absolute;left:0;right:0;bottom:0;padding:10px 6px 3px;font-size:10px;font-weight:700;color:#fff;text-shadow:0 1px 2px #000;background:linear-gradient(transparent,rgba(0,0,0,.72));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gpd{position:absolute;right:5px;top:4px;display:flex;gap:3px}
+.gpd i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.5)}.gpd i.on{background:#fff}
+.gpb{display:flex;gap:6px}
+.gpb button{height:34px;border:2px solid rgba(255,255,255,.85);border-radius:4px;font-family:inherit;font-weight:700;font-size:13px;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.35);background-color:#ff7a00;color:#fff;padding:0 4px;background-size:cover;background-position:center}
+.gpb button:active{transform:translateY(2px)}
+#gpSel{flex:1.7}#gpGo{flex:1;background-color:#ffd400;color:#2b2d4f}
+#gmPick{position:fixed;inset:0;z-index:30;background:rgba(10,10,30,.62);align-items:center;justify-content:center}
+#gmPick.on{display:flex}
+.gmpb{width:min(640px,92vw);max-height:84dvh;overflow:auto;background:#eceaf3;border-radius:16px;padding:10px 12px 12px;color:#2b2d4f}
+.gmph{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.gmph button{border:0;background:#d3d1e2;border-radius:50%;width:30px;height:30px;font-size:14px;cursor:pointer}
+.gmpg{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.gmc{border:2px solid transparent;border-radius:10px;overflow:hidden;background:#fff;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+.gmc.cur{border-color:#5b57e8}
+.gmc .gph{aspect-ratio:2/1;height:auto;font-size:24px}
+.gmc img{width:100%;aspect-ratio:2/1;object-fit:cover;display:block}
+.gmc b{display:block;padding:4px 6px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#gmPlay{position:fixed;inset:0;z-index:60;background:#000}
+#gmPlay.on{display:block}
+#gmFr{width:100%;height:100%;border:0;display:block;background:#000}
+#gmLd{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:15px;background:#000;pointer-events:none}
+#gmX{position:absolute;top:calc(6px + env(safe-area-inset-top,0px));left:calc(6px + env(safe-area-inset-left,0px));width:32px;height:32px;border:0;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:15px;opacity:.65;z-index:2;cursor:pointer}
+</style>
 <style id="landscapeCss">
 /* ===== เลย์เอาต์แนวนอน (ใช้เมื่อหน้าจอกว้างกว่าสูง) · อยู่ท้ายสุดเพื่อทับสไตล์เดิม ===== */
 /* เพื่อน: แบ่งครึ่งเป็น 2 กล่องแยกกัน (ซ้าย=เพื่อนทั้งหมด · ขวา=เพิ่มเพื่อน + เพื่อนแนะนำ) */
