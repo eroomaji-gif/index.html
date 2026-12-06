@@ -592,6 +592,17 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const SLOTS={character:'ตัวละคร',weapon:'อาวุธ',armor:'เกราะ',accessory:'ไอเทมเสริม',effect:'เอฟเฟกต์',tapfx:'เอฟเฟกต์การกด',profile:'รูปโปรไฟล์',frame:'กรอบโปรไฟล์',banner:'แบนเนอร์',pose:'ท่าทาง'};
 const ISLOTS=Object.keys(SLOTS).filter(k=>k!=='character'&&k!=='tapfx'&&k!=='pose');
 const ZDEF={weapon:7,armor:5,accessory:7,effect:8};
+/* ===== จุดมาร์กบนตัวละคร (ได้จาก character.html ที่มาร์กจุดไว้) → ไอเทมที่ตั้ง "ติดจุด" จะถูกวางตามจุดนั้น ===== */
+const MKL=[['head','หัว'],['forehead','หน้าผาก'],['eyeL','ตาซ้าย'],['eyeR','ตาขวา'],['earL','หูซ้าย'],['earR','หูขวา'],['mouth','ปาก'],['neck','คอ'],['chest','หน้าอก'],['torso','ลำตัว'],['waist','เอว'],['hipL','สะโพกซ้าย'],['hipR','สะโพกขวา'],['upArmL','แขนท่อนบนซ้าย'],['upArmR','แขนท่อนบนขวา'],['foreArmL','แขนท่อนล่างซ้าย'],['foreArmR','แขนท่อนล่างขวา'],['handL','มือซ้าย'],['handR','มือขวา'],['shinL','หน้าแข้งซ้าย'],['shinR','หน้าแข้งขวา'],['ankleL','ตาตุ่มซ้าย'],['ankleR','ตาตุ่มขวา'],['footL','เท้าซ้าย'],['footR','เท้าขวา']];
+/* ถ้าตัวละครไม่มีจุดนั้น ให้ถอยไปใช้บริเวณกว้างแบบเดิม */
+const MKFB={head:'head',forehead:'head',eyeL:'head',eyeR:'head',earL:'head',earR:'head',mouth:'head',neck:'torso',chest:'torso',torso:'torso',waist:'torso',hipL:'torso',hipR:'torso',shinL:'legs',shinR:'legs',ankleL:'legs',ankleR:'legs',footL:'legs',footR:'legs'};
+/* anchor ของไอเทม: 'mk:handR' หรือ 'mk:handR@40,85' (ตัวเลขหลัง @ = จุดที่มือต้องจับบนรูปไอเทม หน่วย % ของรูป) */
+function parseAnchor(a){const m=/^mk:([A-Za-z]+)(?:@(-?[\d.]+),(-?[\d.]+))?$/.exec(String(a||''));if(!m)return null;
+  const g=m[2]!=null,cl=v=>Math.min(1,Math.max(0,+v/100));return{k:m[1],g,gx:g?cl(m[2]):.5,gy:g?cl(m[3]):.5}}
+function cleanMarks(o){if(!o||typeof o!=='object')return null;const r={};
+  MKL.forEach(m=>{const q=o[m[0]];if(q&&isFinite(+q.x)&&isFinite(+q.y))r[m[0]]={x:+q.x,y:+q.y}});return Object.keys(r).length?r:null}
+function anchorOpts(sel){const ps=parseAnchor(sel),cv=ps?'mk:'+ps.k:sel,o=a=>`<option value="${a[0]}" ${a[0]===cv?'selected':''}>${a[1]}</option>`;
+  return [['head','ติดหัว'],['torso','ติดลำตัว'],['legs','ติดขา'],['char','ทั้งตัว']].map(o).join('')+'<optgroup label="ติดตามจุดที่มาร์กไว้บนตัวละคร">'+MKL.map(m=>o(['mk:'+m[0],'จุด: '+m[1]])).join('')+'</optgroup>'}
 let sb,T,U,isAdmin=false,busy=false,S={crystals:0,scale:100,locked:false,owned:[],equipped:{},claimed:[]},items=[],quests=[],pkgs=[],pv={},CFG={};
 let tmp=null,tmpChar=null,tmpN=0,out=false,prev=false,prevT;
 
@@ -639,20 +650,37 @@ function fxBuild(par,fx,zb){
   return{tick,els:ls.map(x=>x.el)}}
 function makeChar(box){
   const rg=document.createElement('div');rg.className='rg';box.appendChild(rg);
-  let E={},hd=null,AN={},worn=[],list=[],cur=null,key='',EG=null,RIG=false,ASP=CAN_AR,ARMS=[],dsig='',FXS=[];
+  let E={},hd=null,AN={},worn=[],list=[],cur=null,key='',EG=null,RIG=false,ASP=CAN_AR,ARMS=[],dsig='',FXS=[],ATT=[];
   const DEG=180/Math.PI;
   const c={x:0,y:0,vx:0,vy:0,lx:0,ly:0,tx:0,ty:0,pl:0,ha:0,hv:0,ex:0,mv:0,drag:false,tp:null,
     th:0,tw:0,hr:0,hw:0,fvx:0,fvy:0,gx:50,gy:20,rq:0,armUp:false};
   const mk=(par,p,z)=>{const i=new Image();i.src=p.src;i.draggable=false;
     i.style.cssText=`left:${p.x}%;top:${p.y}%;width:${p.w}%;height:${p.h}%;transform-origin:${p.ox}% ${p.oy}%;z-index:${z}`;par.appendChild(i);return i};
+  /* หาตำแหน่งวางไอเทม: ถ้าตั้งเป็นจุดมาร์กและตัวละครมีจุดนั้น ใช้จุดจริง ไม่มีก็ถอยไปบริเวณกว้าง */
+  function anOf(it){const q=parseAnchor(it.anchor);
+    if(!q)return{a:AN[it.anchor]||AN.char,nm:it.anchor};
+    const m=EG&&cur&&cur.type==='engine'&&cur.cfg&&cur.cfg.marks&&cur.cfg.marks[q.k];
+    if(m){const G=EG;return{a:{x:(m.x-G.X0)/G.CW*100,y:(m.y-G.Y0)/G.CH*100,w:30,h:30*G.CW/G.CH},mk:q,m}}
+    const nm=MKFB[q.k]||'char';return{a:AN[nm]||AN.char,nm}}
+  /* ชิ้นส่วนที่ไอเทมควรขยับตาม: แขน/มือ → แขนข้างนั้น, จุดอื่น → ชิ้นบนสุดที่ครอบจุดนั้น (ตา/ผมหน้า → หัว) */
+  function hostOf(m,k){const G=EG;if(!G||!G.ready)return -1;
+    if(/^(upArm|foreArm|hand)[LR]$/.test(k)){const sd=k.slice(-1)==='L'?-1:1,A=G.arms.find(x=>x.side===sd)||G.arms.find(x=>!x.side);return A?A.i:-1}
+    for(let i=G.n-1;i>=0;i--){const b=G.bb[i];if(b&&m.x>=b.x0&&m.x<=b.x1&&m.y>=b.y0&&m.y<=b.y1)return G.fi[i]>=0?G.fi[i]:i}
+    return -1}
   function dress(force){
     const sg=list.map(it=>[it.id,it.image_url,it.anchor,it.ox,it.oy,it.sc,it.z,it.fxk||''].join(':')).join('|')+'#'+(EG?EG.n:0);
     if(!force&&sg===dsig)return;dsig=sg;   /* ชุดเดิมไม่ต้องสร้างรูปใหม่ทุกครั้ง */
-    worn.forEach(i=>i.remove());worn=[];FXS=[];
+    worn.forEach(i=>i.remove());worn=[];FXS=[];ATT=[];
     list.forEach(it=>{if(it.fx){const b=fxBuild(rg,it.fx,it.z+(EG?EG.n:0));FXS.push(b);b.els.forEach(e=>worn.push(e));return}
-      const a=AN[it.anchor]||AN.char,i=new Image();i.src=it.image_url;i.draggable=false;
+      const r=anOf(it),a=r.a,i=new Image();i.src=it.image_url;i.draggable=false;
+      if(r.mk){   /* ไอเทมติดจุดมาร์ก: จุดจับบนรูป (gx,gy) ไปวางตรงจุดมาร์ก แล้วขยับตามชิ้นส่วนที่จุดนั้นอยู่ */
+        i.style.cssText=`position:absolute;max-width:none;pointer-events:none;left:${a.x+a.w*it.ox/100}%;top:${a.y+a.h*it.oy/100}%;width:${a.w*it.sc/100}%;transform:translate(-${r.mk.gx*100}%,-${r.mk.gy*100}%)`;
+        const w=document.createElement('div'),hi=hostOf(r.m,r.mk.k);
+        w.style.cssText=`position:absolute;inset:0;pointer-events:none;z-index:${it.z+EG.n}`;
+        if(hi>=0){const p=EG.P[hi],sc=p.s||1;w.style.transformOrigin=`${(p.ox+p.w*sc*p.px/100-EG.X0)/EG.CW*100}% ${(p.oy+p.h*sc*p.py/100-EG.Y0)/EG.CH*100}%`;ATT.push({w,i:hi})}
+        w.appendChild(i);rg.appendChild(w);worn.push(w);return}
       i.style.cssText=`left:${a.x+a.w*it.ox/100}%;top:${a.y+a.h*it.oy/100}%;width:${a.w*it.sc/100}%;z-index:${it.z+(EG?EG.n:0)}`;
-      (it.anchor==='head'&&hd?hd:rg).appendChild(i);worn.push(i)})}
+      (r.nm==='head'&&hd?hd:rg).appendChild(i);worn.push(i)})}
   function build(d){
     rg.innerHTML='';E={};hd=null;worn=[];cur=d;EG=null;RIG=false;ARMS=[];rg.style.transformOrigin='';
     box.style.setProperty('--ar',d.ar||CAN_AR);
@@ -785,6 +813,7 @@ function makeChar(box){
     pick.forEach((i,k)=>{const p=G.P[i],sc=p.s||1,t=G.tip[i];
       G.armOf[i]=G.arms.length;
       G.arms.push({i,side:pick.length>1?(k===0?-1:1):0,px:p.ox+p.w*sc*p.px/100-G.X0,py:p.oy+p.h*sc*p.py/100-G.Y0,rx:t.rx,ry:t.ry})});
+    if(list.some(it=>parseAnchor(it.anchor)))dress(true);   /* ไอเทมติดจุดมาร์กต้องวางใหม่หลังรู้กรอบตัวละครและแขนแล้ว */
     rg.style.opacity=1;
     try{if(typeof ovlLayout==='function')ovlLayout();if(typeof applyPref==='function')applyPref()}catch(e){}}
   /* เอนจินหุ่น: breathe/bob/swing/blink + follow (ข้อต่อ) + แขนทั้งสองข้างยื่นไปจับจุดที่แตะ (ทำงานเหมือนตัวละครหลักทุกอย่าง) */
@@ -810,7 +839,8 @@ function makeChar(box){
         r+=th*qa;sY*=1+(sc-1)*qa}
       const ts=`translateY(${ty}px) rotate(${r}deg) scale(1,${sY})`;
       G.im[i].style.transform=ts;G.T[i]=ts;G.wr[i].style.transform=isF?G.T[G.fi[i]]:'';
-      const lead=isF?G.fi[i]:i;G.wr[i].style.zIndex=(up&&G.armOf[lead]>=0)?G.n+1+i:i}))
+      const lead=isF?G.fi[i]:i;G.wr[i].style.zIndex=(up&&G.armOf[lead]>=0)?G.n+1+i:i}));
+    ATT.forEach(x=>{x.w.style.transform=G.T[x.i]||''})
   }
   function look(px,py){const r=(E.head||E.body||rg).getBoundingClientRect();c.tx=clamp((px-r.left-r.width/2)/180,-1,1);c.ty=clamp((py-r.top-r.height/2)/220,-1,1)}
   // เริ่มจับ: จดตำแหน่งที่นิ้วแตะ (หน่วย % ของตัวละคร) ไว้เป็นจุดหมุนและจุดที่มือจะยื่นไปหา
@@ -834,8 +864,9 @@ function makeChar(box){
     const n=EG?EG.n:0,items=[];
     for(const it of list){if(it.fx||!it.image_url)continue;
       const im=await ld(it.image_url);if(!im)continue;
-      const a=AN[it.anchor]||AN.char,w=a.w*it.sc/100/100*W;
-      items.push({z:it.z+n,im,l:(a.x+a.w*it.ox/100)/100*W,t:(a.y+a.h*it.oy/100)/100*H,w,h:w*im.naturalHeight/Math.max(1,im.naturalWidth)})}
+      const r=anOf(it),a=r.a,w=a.w*it.sc/100/100*W,h=w*im.naturalHeight/Math.max(1,im.naturalWidth);
+      let l=(a.x+a.w*it.ox/100)/100*W,t=(a.y+a.h*it.oy/100)/100*H;if(r.mk){l-=w*r.mk.gx;t-=h*r.mk.gy}
+      items.push({z:it.z+n,im,l,t,w,h})}
     const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
     base.concat(items).map((d,i)=>({d,i})).sort((a,b)=>(a.d.z-b.d.z)||(a.i-b.i)).forEach(({d})=>{try{x.drawImage(d.im,d.l,d.t,d.w,d.h)}catch(e){}});
     try{return cv.toDataURL('image/webp',.92)}catch(e){return null}}
@@ -1686,7 +1717,8 @@ async function drawAdmin(){
   let body='';
   if(admTab==='items'){
     const all=await AC('items',()=>adminItems(false));
-    const e=edit||{slot:'weapon',name:'',price:0,gender:'any',anchor:'char',ox:0,oy:0,sc:100,z:ZDEF.weapon,active:true,sort:0};
+    const e=edit||{slot:'weapon',name:'',price:0,gender:'any',anchor:'mk:handR',ox:0,oy:0,sc:100,z:ZDEF.weapon,active:true,sort:0};
+    const pa0=parseAnchor(e.anchor);gripSel=pa0&&pa0.g?{x:Math.round(pa0.gx*1000)/10,y:Math.round(pa0.gy*1000)/10}:null;
     body=`<div class="row" style="flex-direction:column;align-items:stretch"><b>${e.id?'แก้ไขไอเทม #'+e.id:'เพิ่มไอเทมใหม่'}</b>
     <input class="fld" id="f_name" placeholder="ชื่อไอเทม" value="${esc(e.name)}">
     <select class="fld" id="f_slot">${ISLOTS.map(k=>`<option value="${k}" ${k===e.slot?'selected':''}>${SLOTS[k]}</option>`).join('')}</select>
@@ -1695,7 +1727,10 @@ async function drawAdmin(){
     <p class="mut" style="margin:0">รูปไอเทม (ไฟล์ภาพจากเครื่อง) ${e.slot==='effect'?'· ถ้านำเข้าไฟล์เอฟเฟกต์ด้านล่าง ไม่ต้องเลือกรูปนี้ก็ได้':''}</p>
     <div id="fx_box" class="${e.slot==='effect'?'':'hidden'}"><div class="lbl"><span>✨ ไฟล์เอฟเฟกต์เคลื่อนไหว (.json จากตัวสร้างเอฟเฟกต์)</span></div>
       <input class="fld" id="f_fx" type="file"><p class="mut">กดเลือกไฟล์ที่ส่งออกจากตัวสร้างเอฟเฟกต์ ระบบจะอ่านชั้นรูป เฟรม และท่าขยับจากไฟล์ทั้งหมด ${e.fxt==='fx'?'· มีเอฟเฟกต์เคลื่อนไหวอยู่แล้ว ไม่เลือกไฟล์ใหม่ = ใช้ของเดิม':''}</p></div>
-    <select class="fld" id="f_anchor">${[['head','ติดหัว'],['torso','ติดลำตัว'],['legs','ติดขา'],['char','ทั้งตัว']].map(a=>`<option value="${a[0]}" ${a[0]===e.anchor?'selected':''}>${a[1]}</option>`).join('')}</select>
+    <select class="fld" id="f_anchor">${anchorOpts(e.anchor)}</select>
+    <div id="grip_box" class="hidden"><p class="mut" style="margin:6px 0">แตะบนรูปไอเทมตรงจุดที่มือต้องจับ ระบบจะเอาจุดนี้ไปวางตรงจุดมาร์กบนตัวละคร (ไม่แตะ = กึ่งกลางรูป)</p>
+      <div id="grip_pad" style="position:relative;display:inline-block;touch-action:none;cursor:crosshair"><img id="grip_img" alt="" draggable="false" style="display:block;max-width:240px;max-height:240px;background:var(--panel);border-radius:10px"><div id="grip_dot" style="position:absolute;width:16px;height:16px;border-radius:50%;border:2px solid #fff;background:#e0405a;transform:translate(-50%,-50%);pointer-events:none;box-shadow:0 0 0 1px rgba(0,0,0,.4);display:none"></div></div>
+      <div><button type="button" class="btn gh" id="grip_clr" style="margin-top:6px">ล้างจุดจับ</button></div></div>
     <div class="lbl"><span>ซ้าย-ขวา</span><span id="v_ox">${e.ox}</span></div><input type="range" id="f_ox" min="-100" max="200" step="0.5" value="${e.ox}">
     <div class="lbl"><span>บน-ล่าง</span><span id="v_oy">${e.oy}</span></div><input type="range" id="f_oy" min="-150" max="250" step="0.5" value="${e.oy}">
     <div class="lbl"><span>ขนาด</span><span id="v_sc">${e.sc}</span></div><input type="range" id="f_sc" min="10" max="300" step="1" value="${e.sc}">
@@ -1872,7 +1907,7 @@ sheetEl.addEventListener('click',e=>{
     if(r.error)throw new Error(r.error.message);
     $('#nmRes').textContent='สำเร็จ: '+r.data.name+' มีบัตรเปลี่ยนชื่อ '+r.data.qty+' ใบ';toast('อัปเดตบัตรแล้ว')})});
 
-function itemForm(){return{name:$('#f_name').value.trim(),slot:$('#f_slot').value,gender:'any',price:Math.max(0,parseInt($('#f_price').value)||0),anchor:$('#f_anchor').value,
+function itemForm(){return{name:$('#f_name').value.trim(),slot:$('#f_slot').value,gender:'any',price:Math.max(0,parseInt($('#f_price').value)||0),anchor:(()=>{let a=$('#f_anchor').value;if(/^mk:/.test(a)&&gripSel)a+='@'+gripSel.x+','+gripSel.y;return a})(),
   ox:+$('#f_ox').value,oy:+$('#f_oy').value,sc:+$('#f_sc').value,z:+$('#f_z').value||ZDEF[$('#f_slot').value]||10}}
 let previewUrl=null;
 /* อัปโหลดรูปเฟรมของเอฟเฟกต์ขึ้น Storage (รูปเดียวกันอัปครั้งเดียว) แล้วใช้ลิงก์แทน data เพื่อให้ไฟล์เบา */
@@ -1891,12 +1926,16 @@ let fxPrev=null,fxFile=null;   /* เอฟเฟกต์ที่เลือ�
 async function readFxFile(f){
   let o;try{o=JSON.parse((await f.text()).replace(/^\uFEFF/,''))}catch(e){throw new Error('อ่านไฟล์ไม่ได้ ต้องเป็นไฟล์ .json ที่ส่งออกจากตัวสร้างเอฟเฟกต์')}
   return fxClean(o.effect||o)}
+let gripSel=null;
+function gripUpd(src){const bx=$('#grip_box');if(!bx)return;const on=/^mk:/.test($('#f_anchor').value)&&src;bx.classList.toggle('hidden',!on);if(!on)return;
+  const im=$('#grip_img');if(im.getAttribute('src')!==src)im.src=src;
+  const d=$('#grip_dot');d.style.display=gripSel?'block':'none';if(gripSel){d.style.left=gripSel.x+'%';d.style.top=gripSel.y+'%'}}
 function bindItemForm(){fxPrev=null;fxFile=null;const ids=['f_slot','f_anchor','f_ox','f_oy','f_sc','f_z','f_file'];
   const upd=()=>{const f=itemForm();['ox','oy','sc'].forEach(k=>$('#v_'+k).textContent=f[k]);
     let file=$('#f_file').files[0];if(file&&!isImgFile(file)){toast('ไฟล์นี้ไม่ใช่รูปภาพ',1);$('#f_file').value='';file=null}
     if(file){if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=URL.createObjectURL(file)}
     $('#fx_box').classList.toggle('hidden',f.slot!=='effect');
-    const src=previewUrl&&file?previewUrl:(edit&&edit.image_url);
+    const src=previewUrl&&file?previewUrl:(edit&&edit.image_url);gripUpd(src);
     if(f.slot==='effect'&&fxPrev){tmp={id:-1,image_url:src||fxPrev.layers[0].frames[0].src,...f,gender:'any',fxd:{type:'fx',fx:fxPrev,rev:fxFile}};return outfit()}
     if(f.slot==='effect'&&edit&&edit.fxt==='fx'&&!file&&CD[edit.id]){tmp={id:-1,image_url:src,...f,gender:'any',fxd:CD[edit.id]};return outfit()}
     if(!src){tmp=null;return outfit()}
@@ -1906,7 +1945,10 @@ function bindItemForm(){fxPrev=null;fxFile=null;const ids=['f_slot','f_anchor','
     if(f){try{fxPrev=await readFxFile(f);fxFile='t'+Date.now();toast('อ่านไฟล์เอฟเฟกต์แล้ว: '+fxPrev.layers.length+' ชั้น')}catch(e){toast(e.message,1);$('#f_fx').value=''}}
     upd()});
   if(edit&&edit.slot==='effect'&&edit.fxt==='fx'&&!CD[edit.id])ensureChars([edit.id]).then(()=>upd());
-  $('#f_slot').addEventListener('change',()=>{$('#f_z').value=ZDEF[$('#f_slot').value]||10;$('#f_anchor').value={armor:'torso'}[$('#f_slot').value]||'char';upd()});
+  $('#f_slot').addEventListener('change',()=>{$('#f_z').value=ZDEF[$('#f_slot').value]||10;$('#f_anchor').value={armor:'torso',weapon:'mk:handR'}[$('#f_slot').value]||'char';upd()});
+  const gp=$('#grip_pad');if(gp)gp.addEventListener('pointerdown',e=>{const r=gp.getBoundingClientRect(),q=v=>Math.round(Math.min(100,Math.max(0,v))*10)/10;
+    gripSel={x:q((e.clientX-r.left)/r.width*100),y:q((e.clientY-r.top)/r.height*100)};upd()});
+  const gc=$('#grip_clr');if(gc)gc.onclick=()=>{gripSel=null;upd()};
   if(edit)upd()}
 
 /* อ่านไฟล์ตัวละครแบบหุ่นประกอบ (JSON เดียวกับตัวละครหลัก: {parts:[{k,src,x,y,w,h,ox,oy}], neck:[x,y]}) */
@@ -1925,7 +1967,7 @@ function engineOf(o){
   if(!o.parts.every(p=>p&&p.src&&isFinite(+p.w)&&isFinite(+p.h)&&(p.px!=null||p.s!=null)))return null;
   const parts=o.parts.map((p,i)=>({id:p.id||('p'+i),name:String(p.name||('ชิ้น '+(i+1))),src:p.src,w:+p.w,h:+p.h,ox:+p.ox||0,oy:+p.oy||0,s:+p.s||1,px:p.px==null?50:+p.px,py:p.py==null?50:+p.py,role:p.role||'',
     motion:p.motion||'none',amp:p.amp==null?50:+p.amp,follow:p.follow||''}));
-  return{engine:true,cfg:{parts,lines:Array.isArray(o.lines)?o.lines.filter(x=>typeof x==='string').slice(0,12):[],sounds:cleanSnd(o.sounds)}}}
+  return{engine:true,cfg:{parts,lines:Array.isArray(o.lines)?o.lines.filter(x=>typeof x==='string').slice(0,12):[],sounds:cleanSnd(o.sounds),marks:cleanMarks(o.marks)}}}
 function parseRigText(txt){
   let o=null;txt=String(txt||'').replace(/^\uFEFF/,'').trim();
   const ci=txt.search(/\bCFG\s*=\s*\{/);   /* ไฟล์ character.html ที่ส่งออกจากเครื่องมือต่อชิ้นส่วน */
