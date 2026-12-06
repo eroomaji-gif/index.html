@@ -550,7 +550,7 @@ function getToken(){const t=new URLSearchParams(location.hash.replace(/^#/,'')).
   try{return sessionStorage.getItem(TOKEN_KEY)}catch(e){return null}}
 (async function boot(){
   T=getToken();if(!T)return gate();
-  sb=supabase.createClient(SUPABASE_URL,ANON_KEY,{global:{headers:{Authorization:'Bearer '+T}},auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+  sb=supabase.createClient(SUPABASE_URL,ANON_KEY,{realtime:{params:{eventsPerSecond:30}},global:{headers:{Authorization:'Bearer '+T}},auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
   const{data,error}=await sb.auth.getUser(T);if(error||!data.user)return gate('เซสชันหมดอายุ กรุณากลับไปเว็บหลักแล้วกดเข้าหน้านี้ใหม่');
   U=data.user;
   try{const a=await sb.rpc('is_rental_admin');isAdmin=a.data===true;$('#bA').classList.toggle('hidden',!isAdmin);await load()}catch(e){toast(e.message,1)}
@@ -816,7 +816,29 @@ function makeChar(box){
   function grab(cx,cy){const r=box.getBoundingClientRect();
     c.gx=clamp((cx-r.left)/r.width*100-c.x,0,100);c.gy=clamp((cy-r.top)/r.height*100-c.y,0,100)}
   function pull(vx,vy){c.fvx=c.fvx*.4+vx*.6;c.fvy=c.fvy*.4+vy*.6}   // ความเร็วนิ้ว (px/วินาที)
-  return{c,frame,look,setOutfit,setChar,grab,pull,ar:()=>(cur&&cur.ar)||CAN_AR,lines:()=>cur&&cur.type==='engine'&&cur.cfg.lines&&cur.cfg.lines.length?cur.cfg.lines:null,snd:()=>(cur&&cur.type==='engine'&&cur.cfg.sounds)||null}
+  /* ภาพ 2D ของตัวละครที่สวมชุดอยู่ (ประกอบจากชิ้นส่วน+ไอเทมที่สวม) ให้เกมใช้เป็นสไปรต์ ไม่ใช่รูปปก */
+  async function snap(outH){outH=outH||420;
+    if(!cur)return null;
+    const wait=async f=>{const t0=Date.now();while(!f()&&Date.now()-t0<4500)await new Promise(r=>setTimeout(r,60));return f()};
+    const ld=u=>new Promise(ok=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src=u});
+    let W,H,base=[];
+    if(cur.type==='engine'){
+      if(!await wait(()=>EG&&EG.ready))return null;
+      const G=EG,f=outH/G.CH;H=Math.round(outH);W=Math.max(1,Math.round(G.CW*f));
+      G.P.forEach((p,i)=>{const sc=p.s||1;base.push({z:i,im:G.im[i],l:(p.ox-G.X0)*f,t:(p.oy-G.Y0)*f,w:p.w*sc*f,h:p.h*sc*f})});
+    }else if(cur.type==='single'){
+      const im=await ld(cur.src);if(!im)return null;
+      H=Math.round(outH);W=Math.max(1,Math.round(H*(cur.ar||CAN_AR)));base.push({z:0,im,l:0,t:0,w:W,h:H});
+    }else return null;
+    const n=EG?EG.n:0,items=[];
+    for(const it of list){if(it.fx||!it.image_url)continue;
+      const im=await ld(it.image_url);if(!im)continue;
+      const a=AN[it.anchor]||AN.char,w=a.w*it.sc/100/100*W;
+      items.push({z:it.z+n,im,l:(a.x+a.w*it.ox/100)/100*W,t:(a.y+a.h*it.oy/100)/100*H,w,h:w*im.naturalHeight/Math.max(1,im.naturalWidth)})}
+    const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
+    base.concat(items).map((d,i)=>({d,i})).sort((a,b)=>(a.d.z-b.d.z)||(a.i-b.i)).forEach(({d})=>{try{x.drawImage(d.im,d.l,d.t,d.w,d.h)}catch(e){}});
+    try{return cv.toDataURL('image/webp',.92)}catch(e){return null}}
+  return{c,frame,look,setOutfit,setChar,snap,grab,pull,ar:()=>(cur&&cur.ar)||CAN_AR,lines:()=>cur&&cur.type==='engine'&&cur.cfg.lines&&cur.cfg.lines.length?cur.cfg.lines:null,snd:()=>(cur&&cur.type==='engine'&&cur.cfg.sounds)||null}
 }
 const main=makeChar($('#main')),pet=makeChar($('#pet')),petEl=$('#pet'),mb=$('#main'),say=$('#say');
 main.setChar(DEFAULT_DEF);pet.setChar(DEFAULT_DEF);
@@ -2273,7 +2295,13 @@ const GM_API={
     const d=r.data||{},old=lvOf(XP);XP=+d.xp||XP;paintLevel();const nl=lvOf(XP);gmGain+=+d.gain||0;if(+d.gain>0)gmNote('⭐','+'+(+d.gain).toLocaleString('en-US')+' XP');if(nl>old)gmNote('🎉','เลเวลอัป! LV.'+nl);
     return{xp_gain:+d.gain||0,xp:XP,level:nl,level_up:nl>old}}
 };
-GM_API.notify=async(g,a)=>{gmNote(a.icon,a.text);return{ok:true}};   /* แจ้งของที่ได้ในตัวเกมทันที (แสดงผลเท่านั้น ไม่ได้แจกจริง) */
+GM_API.notify=async(g,a)=>{gmNote(a.icon,a.text);return{ok:true}};
+/* ตัวละคร 2D ที่สวมชุดอยู่ตอนนี้ (ประกอบเป็นภาพโปร่งใส) — เกมเรียก LOBBY.call('getWornSprite') */
+GM_API.getWornSprite=async()=>{
+  const box=document.createElement('div');box.style.cssText='position:fixed;left:-9999px;top:0;width:300px;height:600px;pointer-events:none;opacity:0';document.body.appendChild(box);
+  try{const o=outfitFor((typeof S!=='undefined'&&S&&S.equipped)||{},items),t=makeChar(box);t.setChar(o.ch);t.setOutfit(o.list);
+    const u=await t.snap(420);return u?{image:u}:{image:null}}
+  finally{box.remove()}};   /* แจ้งของที่ได้ในตัวเกมทันที (แสดงผลเท่านั้น ไม่ได้แจกจริง) */
 window.GM_API=GM_API;
 function gmEmit(name,data){try{$('#gmFr').contentWindow.postMessage({lobbyEvent:1,name,data},'*')}catch(e){}}
 addEventListener('message',async e=>{const m=e.data;if(!m||!m.lobby||e.source!==$('#gmFr').contentWindow)return;const g=gmCur||GM[gmI];
@@ -2322,7 +2350,7 @@ sheetEl.addEventListener('change',e=>{if(!isAdmin)return;const i=e.target;let f=
 
 (async function boot(){
   app.classList.add('hidden');
-  sb=supabase.createClient(SUPABASE_URL,ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce',storageKey:'lobby-auth'}});
+  sb=supabase.createClient(SUPABASE_URL,ANON_KEY,{realtime:{params:{eventsPerSecond:30}},auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce',storageKey:'lobby-auth'}});
   sb.auth.onAuthStateChange((ev,s)=>{if(s)T=s.access_token;if(ev==='SIGNED_OUT'&&entered)location.reload()});
   const q=new URLSearchParams(location.search),err=q.get('error_description')||q.get('error');
   if(POPUP){ /* หน้าต่างป๊อปอัปที่ Google/Facebook ส่งกลับมา: ส่งเซสชันให้หน้าหลักแล้วปิดตัวเอง */
@@ -2676,7 +2704,7 @@ function tmEnter(team){
   {const cb=document.createElement('button');cb.type='button';cb.className='tmchat';cb.setAttribute('aria-label','แชททีม');cb.innerHTML=PLANE+'<i></i>';cb.onclick=chatToggle;TM.tagMe.appendChild(cb)}
   setTimeout(()=>{if(TM.tagMe)TM.tagMe.classList.add('on')},750);
   const ch=sb.channel('team:'+TM.team,{config:{presence:{key:String(myN())},broadcast:{self:false}}});TM.chan=ch;
-  ch.on('presence',{event:'sync'},sync).on('broadcast',{event:'sig'},({payload})=>onSig(payload)).on('broadcast',{event:'act'},({payload})=>onAct(payload)).on('broadcast',{event:'chat'},({payload})=>onChat(payload))
+  ch.on('presence',{event:'sync'},sync).on('broadcast',{event:'sig'},({payload})=>onSig(payload)).on('broadcast',{event:'act'},({payload})=>onAct(payload)).on('broadcast',{event:'chat'},({payload})=>onChat(payload)).on('broadcast',{event:'gamego'},({payload})=>onGameGo(payload))
     .subscribe(st=>{if(st==='SUBSCRIBED'&&TM.chan===ch)track()});
   clearInterval(TM.watch);TM.watch=setInterval(()=>{if(!TM.on)return;const m=tmMeta();if(JSON.stringify({...m,ts:0})!==TM.sig)track()},2500)}
 function tmLeave(){
@@ -2737,6 +2765,121 @@ if(teamBtn)teamBtn.onclick=()=>{if(!TM.on)tmEnter()};
 if(homeBtn)homeBtn.addEventListener('click',()=>{if(TM.on)tmLeave()});
 window.__tmf=(t,dt)=>{if(!TM.on)return;TM.fr++;
   TM.slots.forEach(s=>{if(!s)return;s.ch.frame(t,dt);if(TM.fr%8===0)s.ch.look(PTR.x,PTR.y)})};
+
+/* ===================== สะพานเกม ↔ ล็อบบี้ (ทีม ≤ 4 คน) =====================
+   1) ห้องเรียลไทม์ของเกม  = Supabase Realtime ช่อง "game:<ทีม>:<เกม>" (presence = ใครอยู่ในเกม · broadcast = ตำแหน่ง/โหวต/สถานะเกม)
+      เกมเรียก LOBBY.call('roomJoin') · ส่งด้วย LOBBY.send('rsend',{ev,data}) · รับด้วย LOBBY.on('room',fn)
+      ข้อความถูกรวมเป็นก้อนทุก 100ms (pos/snap/cd เก็บเฉพาะล่าสุด) ไม่ให้เกินโควตา Realtime
+   2) โมเดลตัวละคร = ใช้ makeChar() ตัวเดียวกับหน้าล็อบบี้ วางทับบนเกม (เกมส่งตำแหน่งมาผ่าน LOBBY.send('avatars',{list}))
+   3) ไมค์ = WebRTC ของระบบทีมเดิม · เกมเรียก LOBBY.call('micToggle')
+   ไม่ได้อยู่ในทีม = เล่นคนเดียว (ไม่เปิดห้อง) */
+document.head.insertAdjacentHTML('beforeend','<style>#gmAv{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}.gmav{position:absolute;pointer-events:none;aspect-ratio:var(--ar);transform:translate(-50%,0)}</style>');
+const GR={ch:null,me:'',gid:'',ts:0,mem:[],q:[],qt:0,sig:'',watch:0,avs:new Map(),box:null,raf:0,last:0,sm:null,inv:0,ann:0};
+const GR_LATEST={pos:1,snap:1,cd:1};
+const gmPlayEl=()=>document.getElementById('gmPlay');
+function grTrack(){if(!GR.ch)return;const m={...tmMeta(),ts:GR.ts};GR.sig=JSON.stringify({...m,ts:0});try{GR.ch.track(m)}catch(e){}}
+function grSync(){
+  if(!GR.ch)return;
+  const st=GR.ch.presenceState(),ms=[];
+  Object.keys(st).forEach(k=>{const a=st[k],m=a&&a[a.length-1];if(m)ms.push({...m,k})});
+  ms.sort((a,b)=>(a.ts||0)-(b.ts||0)||String(a.k).localeCompare(String(b.k)));
+  const i=ms.findIndex(m=>m.k===GR.me);
+  if(i>=TM_MAX){grLeave();gmClose();toast('ห้องเกมเต็มแล้ว (สูงสุด '+TM_MAX+' คน)',1);return}
+  GR.mem=ms.slice(0,TM_MAX);
+  gmEmit('room',{t:'presence',members:GR.mem.map(m=>({k:m.k,nm:m.nm||'ผู้เล่น',av:'',img:'',ts:m.ts||0,mic:!!m.mic}))})}
+function grRecv(p){
+  if(!p||!Array.isArray(p.m))return;
+  const from=String(p.from);
+  p.m.forEach(x=>{if(Array.isArray(x)&&typeof x[0]==='string')gmEmit('room',{t:'msg',from,ev:x[0],data:x[1]})})}
+function grSend(ev,data){
+  if(!GR.ch)return;
+  if(GR_LATEST[ev]){const i=GR.q.findIndex(x=>x[0]===ev);if(i>=0)GR.q[i]=[ev,data];else GR.q.push([ev,data])}
+  else GR.q.push([ev,data]);
+  if(!GR.qt)GR.qt=setTimeout(grFlush,100)}
+function grFlush(){
+  GR.qt=0;if(!GR.ch||!GR.q.length)return;
+  const m=GR.q.splice(0);
+  try{GR.ch.send({type:'broadcast',event:'g',payload:{from:GR.me,m}})}catch(e){}}
+function grLeave(){
+  clearInterval(GR.watch);clearTimeout(GR.qt);GR.qt=0;GR.q.length=0;GR.mem=[];
+  const ch=GR.ch;GR.ch=null;
+  if(ch){try{ch.untrack();sb.removeChannel(ch)}catch(e){}}
+  grAvClear()}
+
+/* ---- โมเดลตัวละครวางทับเกม ---- */
+function grAvClear(){
+  GR.avs.forEach(s=>s.el.remove());GR.avs.clear();
+  if(GR.box){GR.box.remove();GR.box=null}}
+function grBox(){
+  if(GR.box&&GR.box.isConnected)return GR.box;
+  const p=gmPlayEl();if(!p)return null;
+  const b=document.createElement('div');b.id='gmAv';p.appendChild(b);GR.box=b;return b}
+const grMetaOf=k=>k===GR.me?(GR.sm||(GR.sm=tmMeta())):(GR.mem.find(m=>m.k===k)||null);
+function grAvatars(list){
+  const box=grBox();if(!box||!GR.me)return;
+  const keep=new Set();
+  (Array.isArray(list)?list:[]).slice(0,8).forEach(it=>{
+    const k=String(it.k);keep.add(k);
+    let s=GR.avs.get(k);
+    if(!s){const el=document.createElement('div');el.className='gmav';box.appendChild(el);s={k,el,ch:makeChar(el),sig:''};GR.avs.set(k,s)}
+    const m=grMetaOf(k)||{c:0,e:{}};dress(s,m);
+    const h=Math.max(8,+it.h||0),f=(+it.f||1)<0?-1:1,c=s.ch.c,mv=it.mv?1:0;
+    s.el.style.left=(+it.x||0)+'px';s.el.style.top=((+it.y||0)-h)+'px';s.el.style.height=h+'px';
+    c.mv=mv;c.ex=mv?f*60:0;c.tx=mv?f*.5:0});   /* เดิน = เด้ง/เอนตัว/ผมแกว่งตามทิศ */
+  GR.avs.forEach((s,k)=>{if(!keep.has(k)){s.el.remove();GR.avs.delete(k)}});
+  grLoop()}
+function grLoop(){
+  if(GR.raf)return;
+  GR.last=performance.now();
+  const f=ts=>{
+    if(!GR.avs.size){GR.raf=0;return}
+    const dt=Math.min(.05,(ts-GR.last)/1000);GR.last=ts;
+    GR.avs.forEach(s=>{try{s.ch.frame(ts/1000,dt)}catch(e){}});
+    GR.raf=requestAnimationFrame(f)};
+  GR.raf=requestAnimationFrame(f)}
+
+/* ---- เมธอดที่เกมเรียกได้ ---- */
+if(typeof GM_API!=='undefined'){
+  GM_API.roomJoin=async(g)=>{
+    grLeave();
+    const me=String(myN()||'local');
+    GR.me=me;GR.gid=String((g&&g.id)||'game');GR.ts=Date.now();GR.sm=tmMeta();
+    GR.watch=setInterval(()=>{GR.sm=tmMeta();if(GR.ch&&JSON.stringify({...GR.sm,ts:0})!==GR.sig)grTrack()},700);
+    if(!TM.on||!TM.chan||!sb||!sb.channel)return{solo:true,me,expected:1};   /* ไม่ได้อยู่ในทีม = เล่นคนเดียว */
+    const expected=Math.min(TM_MAX,TM.slots.filter(Boolean).length+1);
+    const ch=sb.channel('game:'+TM.team+':'+GR.gid,{config:{presence:{key:me},broadcast:{self:false}}});GR.ch=ch;
+    await new Promise(res=>{let d=0;const fin=()=>{if(!d){d=1;res()}};
+      ch.on('presence',{event:'sync'},grSync).on('broadcast',{event:'g'},({payload})=>grRecv(payload))
+        .subscribe(st=>{if(st==='SUBSCRIBED'&&GR.ch===ch){grTrack();fin()}else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT')fin()});
+      setTimeout(fin,5000)});
+    return{solo:false,me,expected}};
+  GM_API.micState=async()=>({team:!!TM.on,mic:!!TM.mic});
+  GM_API.micToggle=async()=>{
+    if(!TM.on)return{ok:false,reason:'noteam',mic:false};
+    await tmMic();
+    if(!TM.track)return{ok:false,reason:'denied',mic:false};
+    grTrack();return{ok:true,mic:!!TM.mic}};
+}
+window.gmOnMessage=function(m){
+  if(!m)return;
+  if(m.type==='rsend'){const d=m.data;if(d&&typeof d.ev==='string')grSend(d.ev,d.data)}
+  else if(m.type==='avatars')grAvatars(m.data&&m.data.list)};
+
+/* ---- เปิด/ปิดหน้าเล่นเกม: ปิด = ออกจากห้อง · เปิดตอนอยู่ในทีม = ชวนเพื่อนในทีมเข้าเกมเดียวกัน ---- */
+function onGameGo(p){
+  if(!TM.on||!p||String(p.from)===String(myN()))return;
+  const gp=gmPlayEl();if(gp&&gp.classList.contains('on'))return;
+  fPop({key:'gg'+p.id,label:'ชวนเล่น '+String(p.title||'เกม').slice(0,30),name:p.name,av:p.av,
+    onYes(){const i=GM.findIndex(x=>String(x.id)===String(p.gid));if(i<0)return toast('ไม่พบเกมนี้ในเครื่อง',1);GR.inv=1;gmGo(i);gmPlay()},onNo(){}})}
+(()=>{
+  const gp=gmPlayEl();if(!gp)return;
+  new MutationObserver(()=>{
+    if(gp.classList.contains('on')){
+      if(GR.ann)return;GR.ann=1;
+      if(GR.inv){GR.inv=0;return}   /* เข้าตามคำชวน = ไม่ต้องชวนซ้ำ */
+      try{if(TM.on&&TM.chan){const g=GM[gmI],w=who();if(g)TM.chan.send({type:'broadcast',event:'gamego',payload:{from:String(myN()),name:w.nm,av:(w.av&&w.av.length<400&&!/^data:/.test(w.av))?w.av:'',gid:g.id,title:g.title,id:Date.now()+'_'+Math.random().toString(36).slice(2,6)}})}}catch(e){}
+    }else{GR.ann=0;grLeave()}
+  }).observe(gp,{attributes:true,attributeFilter:['class']})})();
 })();
 </script>
 <script>
