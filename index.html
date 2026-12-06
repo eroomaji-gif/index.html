@@ -1675,7 +1675,7 @@ async function softDelete(id){
   if(r.error)throw new Error(r.error.message)}
 async function drawAdmin(){
   const st=sheetEl.scrollTop,sig=admTab+':'+((edit&&edit.id)||0)+':'+((qEdit&&qEdit.id)||0);
-  const tabs=[['items','ไอเทม'],['tap','เอฟเฟกต์กด'],['ch','ตัวละคร'],['pk','แพ็กคริสตัล'],['qs','เควส'],['lv','เลเวล'],['ord','ออเดอร์'],['nm','ชื่อ/บัตร'],['gm','เกม'],['ui','รูป/วิดีโอ']];
+  const tabs=[['items','ไอเทม'],['tap','เอฟเฟกต์กด'],['ch','ตัวละคร'],['pk','แพ็กคริสตัล'],['qs','เควส'],['lv','เลเวล'],['ord','ออเดอร์'],['nm','ชื่อ/บัตร'],['gm','เกม'],['ui','รูป/วิดีโอ'],['bgm','เพลง']];
   let body='';
   if(admTab==='items'){
     const all=await AC('items',()=>adminItems(false));
@@ -1795,6 +1795,17 @@ async function drawAdmin(){
     body=`<p class="mut">เลือกรูปหรือวิดีโอเพื่อแทนที่ได้ทันที · วิดีโอเล่นวนซ้ำอัตโนมัติ (ไม่มีเสียง) · ไฟล์ไม่เกิน 50MB · กด “คืนค่า” เพื่อกลับไปแบบเดิม</p>`+UIS.map(x=>{const u=UI[x[0]]||'';
       return`<div class="row"><div class="uip">${u?uiMedia(u):`<span>${x[2]||'🖼️'}</span>`}</div><div class="tx"><b>${esc(x[1])}</b><small>${u?(isVid(u)?'วิดีโอ (วนซ้ำ)':'รูปภาพ'):'ค่าเริ่มต้น'}</small></div>
       <label class="btn gh" style="margin:0">เลือกไฟล์<input type="file" hidden accept="image/*,video/*" data-uifile="${x[0]}"></label>${u?`<button class="btn red" data-uirst="${x[0]}">คืนค่า</button>`:''}</div>`}).join('')+`<p class="mut">รูปโปรไฟล์/กรอบ/แบนเนอร์ที่แจกหรือขายในร้าน เพิ่มได้ที่แท็บ “ไอเทม” โดยเลือกหมวดให้ตรง</p>`}
+  else if(admTab==='bgm'){
+    await bgmLoad();const c=BGM.cfg(),ti='-webkit-user-select:text;user-select:text;caret-color:auto';
+    const nf2=(k,t,v,mx)=>`<label class="mut" style="flex:1;min-width:120px">${t}<input class="fld" type="number" min="0" max="${mx}" step="any" data-bgmn="${k}" value="${v}" style="${ti}"></label>`;
+    body=`<p class="mut">เพลงประกอบหน้าล็อบบี้ · อัปโหลดเป็นไฟล์ .mp3 (ไม่เกิน 30MB) · ลำดับ: รอ → ค่อยๆ ดังขึ้น → ก่อนจบค่อยๆ เบาจนเงียบ → รอ → วนซ้ำไปเรื่อยๆ · เพลงจะหยุดชั่วคราวตอนเล่นเกม/ปิดหน้าจอ</p>
+    <div class="row"><div class="uip"><span>🎵</span></div><div class="tx"><b>ไฟล์เพลงล็อบบี้ (.mp3)</b><small>${c.u?'มีเพลงแล้ว':'ยังไม่มีเพลง'}</small></div>
+      <label class="btn gh" style="margin:0">เลือก mp3<input type="file" hidden accept="audio/mpeg,audio/mp3,.mp3,audio/*" data-bgmfile="1"></label>${c.u?'<button class="btn red" data-bgmrst="1">ลบเพลง</button>':''}</div>
+    <div class="row" style="flex-direction:column;align-items:stretch"><b>🔊 ความดัง: <span id="bgmVl">${Math.round(c.v*100)}</span>%</b>
+      <input type="range" min="0" max="100" step="1" value="${Math.round(c.v*100)}" data-bgmvol="1" style="width:100%">
+      <div style="display:flex;gap:6px;flex-wrap:wrap">${nf2('d','รอก่อนเริ่มครั้งแรก (วินาที)',c.d,3600)}${nf2('g','เว้นระหว่างรอบ (วินาที)',c.g,3600)}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">${nf2('fi','ค่อยๆ ดังขึ้น (วินาที)',c.fi,120)}${nf2('fo','ค่อยๆ เบาลงก่อนจบ (วินาที)',c.fo,120)}</div>
+      <div class="bar"><button class="btn" data-bgmsave="1">บันทึก</button>${c.u?'<button class="btn gh" data-bgmtry="1">▶ ลองฟังเลย (ข้ามการรอ)</button>':''}</div></div>`}
   else if(admTab==='gm'){
     await gmLoad();
     const ti='-webkit-user-select:text;user-select:text;caret-color:auto';
@@ -2139,7 +2150,9 @@ $('#lpRst').onclick=async()=>{if(!isAdmin)return;try{await uiReset('login');lpMs
 /* เข้าเกม */
 async function enterGame(){
   if(entered)return;entered=true;LP.classList.add('hidden');app.classList.remove('hidden');profile();setTimeout(()=>{try{window.tmInit&&tmInit()}catch(e){}},1500);setTimeout(()=>{try{pcPrefetch()}catch(e){}},500);
+  try{BGM.start();bgmLoad()}catch(e){}
   try{$('#bA').classList.toggle('hidden',!isAdmin);await load();if(OVL)ovlStart();else if(nativeOn()&&window.Android.isOverlayOn&&window.Android.isOverlayOn())setOut(true,true)}catch(e){toast(e.message,1);showChars()}
+  setInterval(()=>{if(!document.hidden&&!sheetEl.classList.contains('on'))bgmLoad()},60000);
   let tk=0;setInterval(()=>{if(document.hidden||sheetEl.classList.contains('on')||shopOn()||Q.n||prefT)return;(++tk%10===0?load():refreshState()).catch(()=>{})},30000)}
 $('#lpEnter').onclick=enterGame;
 
@@ -2215,6 +2228,78 @@ sheetEl.addEventListener('change',e=>{const i=e.target.closest&&e.target.closest
   if(f)guard(async()=>{await uiUpload(i.dataset.uifile,f);drawAdmin()})});
 sheetEl.addEventListener('click',e=>{const b=e.target.closest('[data-uirst]');if(!b||!isAdmin)return;guard(async()=>{await uiReset(b.dataset.uirst);drawAdmin()})});
 if(!OVL)uiApply();
+
+/* ===== เพลงประกอบล็อบบี้ · ตั้งค่าเก็บใน app_settings คีย์ bgm_cfg (เฉพาะแอดมินแก้ได้) =====
+   ลำดับ: รอ d วินาที → ค่อยๆ ดังขึ้น fi วินาที → เล่นปกติ → fo วินาทีสุดท้ายค่อยๆ เบาจนเงียบ → รอ g วินาที → วนซ้ำ
+   หยุดชั่วคราวอัตโนมัติเมื่ออยู่ในเกม / แท็บถูกซ่อน / โหมด overlay */
+const BGM=(()=>{
+  const D={u:'',v:.5,d:30,g:30,fi:8,fo:8},K='bgm_cache';
+  let C=Object.assign({},D),a=null,ctx=null,gain=null,useGain=false,st='idle',wait=0,last=performance.now(),started=false,src='',srcFor='',gen=0;
+  const num=(x,l,h,df)=>{x=parseFloat(x);return isNaN(x)?df:Math.min(h,Math.max(l,x))};
+  const norm=o=>{o=o||{};return{u:typeof o.u==='string'?o.u:'',v:num(o.v,0,1,D.v),d:num(o.d,0,3600,D.d),g:num(o.g,0,3600,D.g),fi:num(o.fi,0,120,D.fi),fo:num(o.fo,0,120,D.fo)}};
+  try{C=norm(JSON.parse(localStorage.getItem(K)||'{}'))}catch(e){}
+  const inGame=()=>{const g=document.getElementById('gmPlay');return !!(g&&g.classList.contains('on'))};
+  function kill(){gen++;if(a){try{a.onended=a.onerror=null;a.pause();a.removeAttribute('src');a.load()}catch(e){}}a=null;gain=null;useGain=false}
+  function setVol(x){x=Math.min(1,Math.max(0,x));try{if(useGain&&gain)gain.gain.value=x;else if(a)a.volume=x}catch(e){}}
+  async function resolve(){if(!C.u)return'';if(srcFor===C.u&&src)return src;let u=C.u;
+    if(u.startsWith('db:')){const r=await sb.from('app_settings').select('value').eq('key',u.slice(3)).maybeSingle();u=(r.data&&r.data.value)||''}
+    src=u;srcFor=C.u;return src}
+  async function build(cors){kill();const my=gen,u=await resolve();if(!u||my!==gen)return false;
+    const el=new Audio();el.preload='auto';el.setAttribute('playsinline','');
+    if(cors&&!/^(data|blob):/.test(u))el.crossOrigin='anonymous';
+    el.src=u;a=el;
+    if(cors){try{ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();const ms=ctx.createMediaElementSource(el);gain=ctx.createGain();gain.gain.value=0;ms.connect(gain);gain.connect(ctx.destination);useGain=true}catch(e){useGain=false;gain=null}}
+    el.onended=()=>{if(a!==el)return;setVol(0);st='wait';wait=C.g};
+    el.onerror=()=>{if(a!==el)return;if(cors){build(false).then(ok=>{if(ok&&st==='play')begin()})}else{st='idle'}};   /* CORS ไม่ผ่าน → เล่นแบบธรรมดา (ใช้ audio.volume) */
+    setVol(0);return true}
+  async function begin(){if(!a&&!(await build(true)))return;try{a.currentTime=0}catch(e){}st='play';setVol(0);a.play().catch(()=>{})}
+  function env(){if(!a)return 0;const ct=a.currentTime||0,du=a.duration;let e=1;
+    if(isFinite(du)&&du>0){const fi=Math.min(C.fi,du/2),fo=Math.min(C.fo,du/2);if(fi>0)e=Math.min(e,ct/fi);if(fo>0)e=Math.min(e,(du-ct)/fo)}
+    else if(C.fi>0)e=Math.min(e,(a.currentTime||0)/C.fi);
+    e=Math.min(1,Math.max(0,e));return e*e*(3-2*e)}   /* smoothstep: เข้า-ออกนุ่มขึ้น */
+  function tick(){const now=performance.now(),dt=Math.min(1,(now-last)/1000);last=now;
+    if(!started||!C.u||OVL)return;
+    if(document.hidden||inGame()){if(a&&!a.paused){try{a.pause()}catch(e){}}return}
+    if(ctx&&ctx.state==='suspended')ctx.resume().catch(()=>{});
+    if(st==='wait'){wait-=dt;if(wait<=0)begin();return}
+    if(st==='play'&&a){if(a.paused&&!a.ended)a.play().catch(()=>{});setVol(C.v*env())}}
+  setInterval(tick,200);
+  function apply(n,save){const old=C.u;C=norm(n);if(save){try{localStorage.setItem(K,JSON.stringify(C))}catch(e){}}
+    if(C.u!==old){kill();src='';srcFor='';if(C.u){st='wait';wait=C.d}else st='idle'}
+    else if(started&&C.u&&st==='idle'){st='wait';wait=C.d}}
+  return{
+    cfg:()=>Object.assign({},C),
+    set:n=>apply(n,true),
+    preview:v=>{C.v=num(v,0,1,C.v)},   /* ขยับแถบเสียงแล้วได้ยินทันที (ยังไม่บันทึก) */
+    start(){if(started)return;started=true;if(C.u&&st==='idle'){st='wait';wait=C.d}},
+    now(){if(!C.u)return;started=true;begin()}
+  }})();
+async function bgmLoad(){try{const r=await sb.from('app_settings').select('value').eq('key','bgm_cfg').maybeSingle();if(r.error)return;
+  if(r.data&&r.data.value){let o={};try{o=JSON.parse(r.data.value)}catch(e){}BGM.set(o)}else if(BGM.cfg().u)BGM.set({})}catch(e){}}
+async function bgmSave(o){await gmPut('bgm_cfg',o);BGM.set(o)}
+async function bgmUpload(f){
+  if(!/\.mp3$/i.test(f.name||'')&&!/^audio\/(mpeg|mp3)$/.test(f.type))throw new Error('รองรับเฉพาะไฟล์ .mp3');
+  if(f.size>30*1048576)throw new Error('ไฟล์ใหญ่เกิน 30MB');
+  toast('กำลังอัปโหลดเพลง...');
+  const base='bgm_'+gmRnd(),old=BGM.cfg().u;let url='';
+  for(const ct of ['audio/mpeg','application/octet-stream']){
+    const r=await sb.storage.from('login-bg').upload(base+'.mp3',f,{contentType:ct,cacheControl:'31536000',upsert:true});
+    if(!r.error){url=sb.storage.from('login-bg').getPublicUrl(base+'.mp3').data.publicUrl;break}}
+  if(!url){   /* สำรอง: bucket ไม่รับเสียง → เก็บเป็น data URL ในฐานข้อมูล (จำกัด 8MB) */
+    if(f.size>8*1048576)throw new Error('อัปโหลดเข้า Storage ไม่ได้ และไฟล์ใหญ่เกิน 8MB สำหรับโหมดสำรอง — เปิดให้ bucket login-bg รับไฟล์เสียง (audio/mpeg) แล้วลองใหม่');
+    const du=await new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).replace(/^data:[^;,]*/,'data:audio/mpeg'));fr.onerror=()=>no(new Error('อ่านไฟล์ไม่ได้'));fr.readAsDataURL(f)});
+    await gmPut('bgm_file_'+base,du);url='db:bgm_file_'+base}
+  await bgmSave(Object.assign(BGM.cfg(),{u:url}));if(old&&old!==url)gmDrop(old);toast('เปลี่ยนเพลงแล้ว')}
+sheetEl.addEventListener('input',e=>{const i=e.target.closest&&e.target.closest('[data-bgmvol]');if(!i||!isAdmin)return;
+  BGM.preview(i.value/100);const l=document.getElementById('bgmVl');if(l)l.textContent=i.value});
+sheetEl.addEventListener('change',e=>{const i=e.target.closest&&e.target.closest('[data-bgmfile]');if(!i||!isAdmin)return;const f=i.files[0];i.value='';
+  if(f)guard(async()=>{await bgmUpload(f);drawAdmin()})});
+sheetEl.addEventListener('click',e=>{if(!isAdmin)return;const t=e.target;let b;
+  if(b=t.closest('[data-bgmrst]'))return guard(async()=>{if(!confirm('ลบเพลงล็อบบี้?'))return;const old=BGM.cfg().u;await bgmSave(Object.assign(BGM.cfg(),{u:''}));gmDrop(old);toast('ลบเพลงแล้ว');drawAdmin()});
+  if(b=t.closest('[data-bgmsave]'))return guard(async()=>{const o=BGM.cfg();o.v=(+sheetEl.querySelector('[data-bgmvol]').value||0)/100;
+    sheetEl.querySelectorAll('[data-bgmn]').forEach(x=>{o[x.dataset.bgmn]=x.value});await bgmSave(o);toast('บันทึกเพลงแล้ว');drawAdmin()});
+  if(b=t.closest('[data-bgmtry]')){const o=BGM.cfg();o.v=(+sheetEl.querySelector('[data-bgmvol]').value||0)/100;
+    sheetEl.querySelectorAll('[data-bgmn]').forEach(x=>{o[x.dataset.bgmn]=x.value});BGM.preview(o.v);BGM.now();toast('เริ่มเล่นเพลงแล้ว (ยังไม่ได้บันทึกค่า)')}});
 
 /* ===== แผงเลือกเกมหน้าล็อบบี้ + แท็บแอดมิน “เกม” · เก็บใน app_settings คีย์ gm_games / gm_btn ===== */
 let GM=[],GMB={},gmI=0,gmTm=null,gmBlob=null;
@@ -2359,7 +2444,7 @@ sheetEl.addEventListener('change',e=>{if(!isAdmin)return;const i=e.target;let f=
     try{localStorage.removeItem(POP_KEY)}catch(e){}
     try{window.opener.postMessage({type:'lobby-auth',access_token:s&&s.access_token,refresh_token:s&&s.refresh_token,error:s?null:(err||'no session')},location.origin)}catch(e){}
     setTimeout(()=>window.close(),250);return}
-  if(!OVL){const _c=localStorage.getItem('lp_bg');if(_c)lpSetVideo(_c);lpLoadVideo();uiLoad();gmLoad()}
+  if(!OVL){const _c=localStorage.getItem('lp_bg');if(_c)lpSetVideo(_c);lpLoadVideo();uiLoad();gmLoad();bgmLoad()}
   if(err)lpMsg('เข้าสู่ระบบไม่สำเร็จ: '+err,1);
   let s=null;try{s=(await sb.auth.getSession()).data.session}catch(e){}
   if(s){await lpSession(s);if(OVL)await enterGame()}})();
