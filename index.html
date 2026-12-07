@@ -3509,5 +3509,20 @@ $('#prof').onclick=()=>openProfileCard();
   addEventListener('blur',off);
 })();
 </script>
+
+  <script>
+/* ===== เกมเอาตัวรอด: แอดมินจัดการข้อมูล (ตาราง sv_defs) · วางก่อน </body> ของล็อบบี้ ===== */
+(function(){
+  const G=window.GM_API;if(!G)return;
+  const DB=()=>{if(typeof sb==='undefined'||!sb)throw new Error('ยังเชื่อม Supabase ไม่ได้');return sb};
+  G.sv_is_admin=async()=>{const r=await DB().rpc('is_rental_admin');return r.data===true};
+  G.sv_list=async()=>{const r=await DB().from('sv_defs').select('*').order('sort').order('id');if(r.error)throw new Error(r.error.message);return r.data};
+  G.sv_save=async(g,a)=>{const row=a.row||{},d=DB();
+    const r=a.id?await d.from('sv_defs').update(row).eq('id',a.id).select().single():await d.from('sv_defs').insert(row).select().single();
+    if(r.error)throw new Error(r.error.message);return r.data};
+  G.sv_delete=async(g,a)=>{const r=await DB().from('sv_defs').delete().eq('id',a.id);if(r.error)throw new Error(r.error.message);return{ok:true}};
+})();
+  </script>
+  
 </body>
 </html>
