@@ -3472,6 +3472,18 @@ $('#prof').onclick=()=>openProfileCard();
 /* หน้าล็อกอิน: การ์ดสูงเกินจอแนวนอนได้ ให้เลื่อนได้ */
 #lp{align-items:flex-start;overflow-y:auto}#lp .card{margin:auto;padding:16px}
 }
+/* ===== หน้าต่างร้านค้า / คลังของ(ชุด) / ป๊อปอัปไอเทม: หดเล็กเท่าหน้าต่างตั้งค่า-เควส อยู่กลางจอ ===== */
+.shopWin{left:0;right:0;top:0;bottom:0;margin:auto;width:min(380px,92%);height:min(330px,88%);gap:8px}
+.shopTabs button{padding:4px 9px;font-size:11px}
+.shopBody{padding:14px 6px 8px}
+#shopGrid{grid-template-columns:repeat(auto-fill,minmax(74px,1fr))}
+.shopBody .scn .nm{padding:3px 3px;font-size:10px}
+@media (orientation:landscape){
+.popbox{width:auto;max-width:min(380px,92vw);column-gap:10px;padding:8px 10px}
+.popimg{width:min(40dvh,180px);height:min(40dvh,180px)}
+.popft{gap:8px}
+.popft .pr{font-size:13px;padding:4px 10px}
+}
 </style>
 <script>
 /* พยายามล็อกจอแนวนอน (เบราว์เซอร์ที่รองรับ/โหมดเต็มจอ) · ในแอป WebView ให้ล็อกที่ฝั่ง Android ด้วย */
