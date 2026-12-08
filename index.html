@@ -2296,6 +2296,7 @@ const BTNS=[['bF','เพื่อน','#bF'],['bS','ร้านค้า','#bS
 let BTNC={};try{BTNC=JSON.parse(localStorage.getItem('btn_cache')||'{}')||{}}catch(e){}
 function btnScoped(root){return new Proxy(document,{get(t,k){if(k==='querySelector'||k==='querySelectorAll'||k==='getElementById')return root[k].bind(root);const v=t[k];return typeof v==='function'?v.bind(t):v}})}
 function btnGeo(el,h){const c=getComputedStyle(el);h.style.inset='-'+c.borderTopWidth+' -'+c.borderRightWidth+' -'+c.borderBottomWidth+' -'+c.borderLeftWidth}
+function btnFit(h){const f=h.shadowRoot&&h.shadowRoot.querySelector('.bfit');if(!f)return;f.style.transform='';const r=h.getBoundingClientRect(),w=r.width,hh=r.height,sw=f.scrollWidth,sh=f.scrollHeight;if(!w||!hh||!sw||!sh)return;const k=Math.min(1,w/sw,hh/sh);if(k<.999)f.style.transform='translate('+((w-sw*k)/2)+'px,'+((hh-sh*k)/2)+'px) scale('+k+')'}
 function btnApply(){
   if(!document.getElementById('btnCss')){const st=document.createElement('style');st.id='btnCss';st.textContent='.bcust{background:none!important;border-color:transparent!important;box-shadow:none!important;isolation:isolate}.bhost{position:absolute;z-index:-1;pointer-events:none;display:block}';document.head.appendChild(st)}
   BTNS.forEach(b=>{const el=$(b[2]);if(!el)return;
@@ -2306,11 +2307,11 @@ function btnApply(){
     if(getComputedStyle(el).position==='static'){el.style.position='relative';el.dataset.bpos='1'}
     btnGeo(el,h);h.toggleAttribute('on',el.classList.contains('on'));
     if(h.dataset.src===code)return;h.dataset.src=code;
-    const root=h.shadowRoot;root.innerHTML='<style>:host{display:block}</style>';const tpl=document.createElement('template');tpl.innerHTML=code;
+    const root=h.shadowRoot;root.innerHTML='<style>:host{display:block}.bfit{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0}</style><div class="bfit"></div>';const tpl=document.createElement('template');tpl.innerHTML=String(code).replace(/^\s*```[a-zA-Z]*[ \t]*\r?\n?/,'').replace(/\r?\n?```\s*$/,'');
     const js=[...tpl.content.querySelectorAll('script')].map(x=>{const t=x.textContent;x.remove();return t});
-    root.appendChild(tpl.content);const d=btnScoped(root);
+    root.querySelector('.bfit').appendChild(tpl.content);const d=btnScoped(root);requestAnimationFrame(()=>btnFit(h));setTimeout(()=>btnFit(h),400);setTimeout(()=>btnFit(h),1500);
     js.forEach(t=>{try{new Function('document','root',t)(d,root)}catch(err){console.error('ปุ่ม '+b[1],err)}})})}
-window.addEventListener('resize',()=>{try{BTNS.forEach(b=>{const el=$(b[2]),h=el&&el.querySelector(':scope>.bhost');if(h)btnGeo(el,h)})}catch(e){}});
+window.addEventListener('resize',()=>{try{BTNS.forEach(b=>{const el=$(b[2]),h=el&&el.querySelector(':scope>.bhost');if(h){btnGeo(el,h);btnFit(h)}})}catch(e){}});
 async function btnLoad(){try{const r=await sb.from('app_settings').select('value').eq('key','btn_custom').maybeSingle();if(r.error)return;let o={};try{o=JSON.parse((r.data&&r.data.value)||'{}')||{}}catch(e){}BTNC=o;try{localStorage.setItem('btn_cache',JSON.stringify(o))}catch(e){}btnApply()}catch(e){}}
 async function btnPut(){const r=await sb.from('app_settings').upsert({key:'btn_custom',value:JSON.stringify(BTNC),updated_at:new Date().toISOString()});if(r.error)throw new Error(r.error.message);try{localStorage.setItem('btn_cache',JSON.stringify(BTNC))}catch(e){}btnApply()}
 function btnEditor(id){
