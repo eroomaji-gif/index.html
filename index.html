@@ -1721,7 +1721,7 @@ async function softDelete(id){
   if(r.error)throw new Error(r.error.message)}
 async function drawAdmin(){
   const st=sheetEl.scrollTop,sig=admTab+':'+((edit&&edit.id)||0)+':'+((qEdit&&qEdit.id)||0);
-  const tabs=[['items','ไอเทม'],['tap','เอฟเฟกต์กด'],['pose','ท่าทาง'],['ch','ตัวละคร'],['pk','แพ็กคริสตัล'],['qs','เควส'],['lv','เลเวล'],['ord','ออเดอร์'],['nm','ชื่อ/บัตร'],['gm','เกม'],['ui','รูป/วิดีโอ'],['bgm','เพลง']];
+  const tabs=[['items','ไอเทม'],['tap','เอฟเฟกต์กด'],['pose','ท่าทาง'],['ch','ตัวละคร'],['pk','แพ็กคริสตัล'],['qs','เควส'],['lv','เลเวล'],['ord','ออเดอร์'],['nm','ชื่อ/บัตร'],['gm','เกม'],['ui','รูป/วิดีโอ'],['bgm','เพลง'],['rs','รีเซ็ต/ล้างของ']];
   let body='';
   if(admTab==='items'){
     const all=await AC('items',()=>adminItems(false));
@@ -1889,6 +1889,22 @@ async function drawAdmin(){
       <label class="btn gh" style="margin:0">รูปปก<input type="file" hidden accept="image/*" data-gm-cover="${esc(g.id)}"></label>
       <button class="btn gh" data-gm-up="${esc(g.id)}" ${i?'':'disabled'}>↑</button><button class="btn gh" data-gm-dn="${esc(g.id)}" ${i<GM.length-1?'':'disabled'}>↓</button><button class="btn red" data-gm-del="${esc(g.id)}">ลบ</button></div>`).join(''):'<p class="mut">ยังไม่มีเกม</p>')+
     `<b style="display:block;margin:14px 0 6px">🎨 พื้นหลังปุ่ม</b>`+bt('sel','ปุ่ม “เลือก” (ส้ม)')+bt('go','ปุ่ม “เริ่ม” (เหลือง)')}
+  else if(admTab==='rs'){
+    let rem=[],err='';try{rem=await rpc('cg_admin_removed_items')||[]}catch(er){err=er.message||'โหลดไม่ได้'}
+    const ck='-webkit-user-select:auto;user-select:auto';
+    body=`<div class="row" style="flex-direction:column;align-items:stretch"><b>🧹 ของที่ลบจากร้านแล้ว แต่ยังค้างในผู้เล่น</b>
+    <small class="mut">ไอเทมที่ถูกลบออกจากร้านแล้ว แต่ยังมีผู้เล่นครอบครองอยู่ · กด "ล้างทิ้ง" เพื่อดึงออกจากผู้เล่นทุกคน (รวมที่สวมอยู่) แบบถาวร</small>
+    ${err?`<p class="mut">❌ ${esc(err)}</p>`:''}
+    ${rem.length?rem.map(x=>`<div class="row" style="align-items:center;gap:8px">${x.image_url?`<img src="${esc(x.image_url)}" style="width:44px;height:44px;object-fit:contain;border-radius:8px;background:#0001">`:''}<div style="flex:1;min-width:0"><b>${esc(x.name||('#'+x.id))}</b><br><small class="mut">#${x.id} · ${esc(x.slot)} · ผู้ครอบครอง ${x.owners} คน${+x.equipped?' · สวมอยู่ '+x.equipped:''}</small></div><button class="btn red" data-purge="${x.id}">ล้างทิ้ง</button></div>`).join('')+`<div class="bar"><button class="btn red" data-purge-all="1">ล้างทิ้งทั้งหมด (${rem.length} ชิ้น)</button></div>`:(err?'':'<p class="mut">✅ ไม่มีของค้างในระบบ</p>')}
+    </div>
+    <div class="row" style="flex-direction:column;align-items:stretch;border:2px solid #e5484d"><b>⚠️ รีเซ็ตทุกคน (ก่อนเปิดตัวจริง)</b>
+    <small class="mut">เลเวล/XP ของทุกคนจะไม่ถูกแตะต้อง · เลือกสิ่งที่จะรีเซ็ต:</small>
+    <label style="${ck}"><input type="checkbox" id="rsItems" checked> ไอเทมทั้งหมด (คลัง + ที่สวมใส่ + ช่องวงล้อ) · ของฟรีกดรับใหม่ได้</label>
+    <label style="${ck}"><input type="checkbox" id="rsCry"> คริสตัลของทุกคน → 0</label>
+    <label style="${ck}"><input type="checkbox" id="rsQs"> ความคืบหน้าเควส (รับรางวัลเควสใหม่ได้อีกครั้ง)</label>
+    <input class="fld" id="rsConfirm" placeholder="พิมพ์คำว่า รีเซ็ต เพื่อยืนยัน" style="-webkit-user-select:text;user-select:text;caret-color:auto">
+    <div class="bar"><button class="btn red" id="rsGo">รีเซ็ตทุกคนเดี๋ยวนี้</button></div>
+    <p class="mut" id="rsRes"></p></div>`}
   else if(admTab==='nm'){
     body=`<div class="row" style="flex-direction:column;align-items:stretch"><b>🎫 แจกบัตรเปลี่ยนชื่อ</b>
     <small class="mut">ใส่ UID 8 หลักของผู้เล่น (เห็นในการ์ดหน้าล็อกอิน) และจำนวนใบ · ใส่ค่าติดลบเพื่อหักคืน</small>
@@ -1914,6 +1930,21 @@ sheetEl.addEventListener('click',e=>{
     const r=await sb.rpc('cg_admin_grant_name_cards',{p_uid:uid,p_qty:qty});
     if(r.error)throw new Error(r.error.message);
     $('#nmRes').textContent='สำเร็จ: '+r.data.name+' มีบัตรเปลี่ยนชื่อ '+r.data.qty+' ใบ';toast('อัปเดตบัตรแล้ว')})});
+
+sheetEl.addEventListener('click',e=>{
+  const one=e.target.closest('[data-purge]'),all=e.target.closest('[data-purge-all]'),go=e.target.closest('#rsGo');
+  if(!isAdmin||!(one||all||go))return;
+  const after=async msg=>{try{await refreshState(true)}catch(_){}try{await load()}catch(_){}toast(msg);drawAdmin()};
+  if(one)guard(async()=>{if(!confirm('ล้างไอเทม #'+one.dataset.purge+' ออกจากผู้เล่นทุกคนถาวร?'))return;
+    const r=await rpc('cg_admin_purge_item',{p_item:+one.dataset.purge});await after('ล้างแล้ว · ดึงออกจาก '+r.owners_removed+' คน')});
+  else if(all)guard(async()=>{if(!confirm('ล้างของที่ลบจากร้านแล้วทั้งหมด ออกจากผู้เล่นทุกคนถาวร?'))return;
+    const r=await rpc('cg_admin_purge_all_removed');await after('ล้างแล้ว · ลบ '+r.owners_removed+' รายการ')});
+  else guard(async()=>{
+    const it=$('#rsItems').checked,cr=$('#rsCry').checked,qs=$('#rsQs').checked;
+    if(!it&&!cr&&!qs)throw new Error('ยังไม่ได้เลือกอะไรจะรีเซ็ต');
+    if($('#rsConfirm').value.trim()!=='รีเซ็ต')throw new Error('พิมพ์คำว่า รีเซ็ต ให้ตรงก่อน');
+    if(!confirm('ยืนยันครั้งสุดท้าย: รีเซ็ตของ "ทุกคน" ย้อนกลับไม่ได้ (เลเวลคงเดิม)'))return;
+    await rpc('cg_admin_reset_all',{p_items:it,p_crystals:cr,p_quests:qs});await after('รีเซ็ตทุกคนแล้ว')})});
 
 function itemForm(){return{name:$('#f_name').value.trim(),slot:$('#f_slot').value,gender:'any',price:Math.max(0,parseInt($('#f_price').value)||0),anchor:(()=>{let a=$('#f_anchor').value;if(/^mk:/.test(a)&&gripSel)a+='@'+gripSel.x+','+gripSel.y;return a})(),
   ox:+$('#f_ox').value,oy:+$('#f_oy').value,sc:+$('#f_sc').value,z:+$('#f_z').value||ZDEF[$('#f_slot').value]||10}}
