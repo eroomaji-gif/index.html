@@ -2292,26 +2292,28 @@ $('#lpFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
 $('#lpRst').onclick=async()=>{if(!isAdmin)return;try{await uiReset('login');lpMsg('กลับไปใช้พื้นหลังเริ่มต้นแล้ว')}catch(err){lpMsg('ทำไม่สำเร็จ: '+(err.message||err),1)}};
 
 /* ===== ปุ่มหน้าจอที่แอดมินเปลี่ยนโค้ดได้ (เก็บใน app_settings คีย์ btn_custom) ===== */
-const BTNS=[['bF','เพื่อน','#bF'],['bS','ร้านค้า','#bS'],['bC','คลังของ','#bC'],['bA','ควบคุม','#bA'],['crBtn','คริสตัล (＋)','#crBtn'],['cta','ปล่อยตัวละครลงจอ','#cta'],['bAct','กิจกรรม','#bAct'],['bSet','ตั้งค่า','#bSet'],['team','ทีม','.nav button[data-t]'],['gpSel','เลือกเกม','#gpSel'],['gpGo','เริ่มเกม','#gpGo']];
+const BTNS=[['bF','เพื่อน','#bF'],['bCh','ตัวละคร','#bCh'],['bS','ร้านค้า','#bS'],['bC','คลังของ','#bC'],['bA','ควบคุม','#bA'],['crBtn','คริสตัล (＋)','#crBtn'],['cta','ปล่อยตัวละครลงจอ','#cta'],['bAct','กิจกรรม','#bAct'],['bSet','ตั้งค่า','#bSet'],['team','ทีม','.nav button[data-t]'],['gpSel','เลือกเกม','#gpSel'],['gpGo','เริ่มเกม','#gpGo']];
 let BTNC={};try{BTNC=JSON.parse(localStorage.getItem('btn_cache')||'{}')||{}}catch(e){}
 function btnScoped(root){return new Proxy(document,{get(t,k){if(k==='querySelector'||k==='querySelectorAll'||k==='getElementById')return root[k].bind(root);const v=t[k];return typeof v==='function'?v.bind(t):v}})}
 function btnGeo(el,h){const c=getComputedStyle(el);h.style.inset='-'+c.borderTopWidth+' -'+c.borderRightWidth+' -'+c.borderBottomWidth+' -'+c.borderLeftWidth}
+function btnPos(el){if(el.dataset.bpos){el.style.position='';el.style.inset='';delete el.dataset.bpos}if(getComputedStyle(el).position==='static'){el.style.position='relative';el.style.inset='auto';el.dataset.bpos='1'}}
 function btnFit(h){const f=h.shadowRoot&&h.shadowRoot.querySelector('.bfit');if(!f)return;f.style.transform='';const r=h.getBoundingClientRect(),w=r.width,hh=r.height,sw=f.scrollWidth,sh=f.scrollHeight;if(!w||!hh||!sw||!sh)return;const k=Math.min(1,w/sw,hh/sh);if(k<.999)f.style.transform='translate('+((w-sw*k)/2)+'px,'+((hh-sh*k)/2)+'px) scale('+k+')'}
 function btnApply(){
   if(!document.getElementById('btnCss')){const st=document.createElement('style');st.id='btnCss';st.textContent='.bcust{background:none!important;border-color:transparent!important;box-shadow:none!important;isolation:isolate}.bhost{position:absolute;z-index:-1;pointer-events:none;display:block}';document.head.appendChild(st)}
   BTNS.forEach(b=>{const el=$(b[2]);if(!el)return;
     let h=el.querySelector(':scope>.bhost');const code=BTNC[b[0]];
-    if(!code){if(h)h.remove();el.classList.remove('bcust');if(el.dataset.bpos){el.style.position='';delete el.dataset.bpos}return}
+    if(!code){if(h)h.remove();el.classList.remove('bcust');if(el.dataset.bpos){el.style.position='';el.style.inset='';delete el.dataset.bpos}return}
     if(!h){h=document.createElement('span');h.className='bhost';h.attachShadow({mode:'open'});el.appendChild(h)}
     if(!el.classList.contains('bcust'))el.classList.add('bcust');
-    if(getComputedStyle(el).position==='static'){el.style.position='relative';el.dataset.bpos='1'}
+    btnPos(el);
     btnGeo(el,h);h.toggleAttribute('on',el.classList.contains('on'));
     if(h.dataset.src===code)return;h.dataset.src=code;
     const root=h.shadowRoot;root.innerHTML='<style>:host{display:block}.bfit{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0}</style><div class="bfit"></div>';const tpl=document.createElement('template');tpl.innerHTML=String(code).replace(/^\s*```[a-zA-Z]*[ \t]*\r?\n?/,'').replace(/\r?\n?```\s*$/,'');
     const js=[...tpl.content.querySelectorAll('script')].map(x=>{const t=x.textContent;x.remove();return t});
     root.querySelector('.bfit').appendChild(tpl.content);const d=btnScoped(root);requestAnimationFrame(()=>btnFit(h));setTimeout(()=>btnFit(h),400);setTimeout(()=>btnFit(h),1500);
     js.forEach(t=>{try{new Function('document','root',t)(d,root)}catch(err){console.error('ปุ่ม '+b[1],err)}})})}
-window.addEventListener('resize',()=>{try{BTNS.forEach(b=>{const el=$(b[2]),h=el&&el.querySelector(':scope>.bhost');if(h){btnGeo(el,h);btnFit(h)}})}catch(e){}});
+window.addEventListener('resize',()=>{try{BTNS.forEach(b=>{const el=$(b[2]),h=el&&el.querySelector(':scope>.bhost');if(h){btnPos(el);btnGeo(el,h);btnFit(h)}})}catch(e){}});
+window.addEventListener('orientationchange',()=>setTimeout(()=>window.dispatchEvent(new Event('resize')),350));
 async function btnLoad(){try{const r=await sb.from('app_settings').select('value').eq('key','btn_custom').maybeSingle();if(r.error)return;let o={};try{o=JSON.parse((r.data&&r.data.value)||'{}')||{}}catch(e){}BTNC=o;try{localStorage.setItem('btn_cache',JSON.stringify(o))}catch(e){}btnApply()}catch(e){}}
 async function btnPut(){const r=await sb.from('app_settings').upsert({key:'btn_custom',value:JSON.stringify(BTNC),updated_at:new Date().toISOString()});if(r.error)throw new Error(r.error.message);try{localStorage.setItem('btn_cache',JSON.stringify(BTNC))}catch(e){}btnApply()}
 function btnEditor(id){
@@ -2340,10 +2342,10 @@ $('#lpEnter').onclick=enterGame;
 
 /* ===== แผงเปลี่ยนรูป/วิดีโอ (แอดมิน): ค่าเก็บในตาราง app_settings คีย์ ui_xxx · ภาพนิ่งแสดงเป็นรูป วิดีโอเล่นวนซ้ำ ===== */
 const UIS=[['login','พื้นหลังหน้าล็อกอิน','🌌'],['lobby','พื้นหลังล็อบบี้','🏞️'],['gem','ไอคอนคริสตัล 💎','💎'],
-  ['friend','ไอคอนเพื่อน (ปุ่มข้างจอ + หัวข้อ)','🤝'],['fadd','ไอคอนปุ่ม/หัวข้อ เพิ่มเพื่อน','👋'],['fempty','รูปหน้าเพื่อนว่าง (ยังไม่มีเพื่อน)','🐾'],['shop','ไอคอนร้านค้า','🛍️'],['bag','ไอคอนคลังของ','🎒'],['adm','ไอคอนควบคุม','🛠️'],
+  ['friend','ไอคอนเพื่อน (ปุ่มข้างจอ + หัวข้อ)','🤝'],['char','ไอคอนตัวละคร (ปุ่มข้างจอ)','🧑'],['fadd','ไอคอนปุ่ม/หัวข้อ เพิ่มเพื่อน','👋'],['fempty','รูปหน้าเพื่อนว่าง (ยังไม่มีเพื่อน)','🐾'],['shop','ไอคอนร้านค้า','🛍️'],['bag','ไอคอนคลังของ','🎒'],['adm','ไอคอนควบคุม','🛠️'],
   ['home','เมนูล่าง: หน้าหลัก','🏠'],['team','เมนูล่าง: ทีม','👥'],['act','ไอคอนกิจกรรม','📅'],['set','ไอคอนตั้งค่า','⚙️'],
   ['fprof','ไอคอนปุ่มดูโปรไฟล์เพื่อน (กระดาษ)','📄'],['finv','ไอคอนปุ่มเชิญ','📨'],['fdel','ไอคอนปุ่มลบเพื่อน','🗑'],['back','ไอคอนปุ่มย้อนกลับ','🔙']];
-const UIE={'🤝':'friend','👋':'fadd','🐾':'fempty','🛍':'shop','🎒':'bag','🛠':'adm','🏠':'home','👥':'team','📅':'act','⚙':'set','💎':'gem','📄':'fprof','📨':'finv','🗑':'fdel','🔙':'back'};   /* อีโมจิ (ไม่รวม FE0F) → คีย์ */
+const UIE={'🤝':'friend','🧑':'char','👋':'fadd','🐾':'fempty','🛍':'shop','🎒':'bag','🛠':'adm','🏠':'home','👥':'team','📅':'act','⚙':'set','💎':'gem','📄':'fprof','📨':'finv','🗑':'fdel','🔙':'back'};   /* อีโมจิ (ไม่รวม FE0F) → คีย์ */
 const uiK=k=>k==='login'?'login_bg_video':'ui_'+k,nf=t=>String(t).replace(/\uFE0F/g,'');
 let UI={};try{UI=JSON.parse(localStorage.getItem('ui_cache')||'{}')||{}}catch(e){}
 function isVid(u){return /\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/i.test(u||'')}
