@@ -1721,7 +1721,7 @@ async function softDelete(id){
   if(r.error)throw new Error(r.error.message)}
 async function drawAdmin(){
   const st=sheetEl.scrollTop,sig=admTab+':'+((edit&&edit.id)||0)+':'+((qEdit&&qEdit.id)||0);
-  const tabs=[['items','ไอเทม'],['tap','เอฟเฟกต์กด'],['pose','ท่าทาง'],['ch','ตัวละคร'],['pk','แพ็กคริสตัล'],['qs','เควส'],['lv','เลเวล'],['ord','ออเดอร์'],['nm','ชื่อ/บัตร'],['gm','เกม'],['ui','รูป/วิดีโอ'],['bgm','เพลง'],['rs','รีเซ็ต/ล้างของ']];
+  const tabs=[['items','ไอเทม'],['tap','เอฟเฟกต์กด'],['pose','ท่าทาง'],['ch','ตัวละคร'],['pk','แพ็กคริสตัล'],['qs','เควส'],['lv','เลเวล'],['ord','ออเดอร์'],['nm','ชื่อ/บัตร'],['gm','เกม'],['ui','รูป/วิดีโอ'],['bgm','เพลง'],['rs','รีเซ็ต/ล้างของ'],['gv','แจกของ']];
   let body='';
   if(admTab==='items'){
     const all=await AC('items',()=>adminItems(false));
@@ -1889,6 +1889,15 @@ async function drawAdmin(){
       <label class="btn gh" style="margin:0">รูปปก<input type="file" hidden accept="image/*" data-gm-cover="${esc(g.id)}"></label>
       <button class="btn gh" data-gm-up="${esc(g.id)}" ${i?'':'disabled'}>↑</button><button class="btn gh" data-gm-dn="${esc(g.id)}" ${i<GM.length-1?'':'disabled'}>↓</button><button class="btn red" data-gm-del="${esc(g.id)}">ลบ</button></div>`).join(''):'<p class="mut">ยังไม่มีเกม</p>')+
     `<b style="display:block;margin:14px 0 6px">🎨 พื้นหลังปุ่ม</b>`+bt('sel','ปุ่ม “เลือก” (ส้ม)')+bt('go','ปุ่ม “เริ่ม” (เหลือง)')}
+  else if(admTab==='gv'){
+    const its=[...(await AC('chars',()=>adminItems(true))),...(await AC('items',()=>adminItems(false)))];
+    body=`<div class="row" style="flex-direction:column;align-items:stretch"><b>🎁 แจกไอเทมเข้าคลังผู้เล่นโดยตรง</b>
+    <small class="mut">เลือกไอเทม/ตัวละคร แล้วใส่ UID 8 หลักของผู้เล่น หรือติ๊กแจกทุกคน · คนที่มีอยู่แล้วจะไม่ได้ซ้ำ</small>
+    <select class="fld" id="gvItem">${its.map(i=>`<option value="${i.id}">#${i.id} · ${esc(i.slot)} · ${esc(i.name||'')}</option>`).join('')}</select>
+    <input class="fld" id="gvUid" inputmode="numeric" placeholder="UID ผู้เล่น" style="-webkit-user-select:text;user-select:text;caret-color:auto">
+    <label style="-webkit-user-select:auto;user-select:auto"><input type="checkbox" id="gvAll"> แจกให้ผู้เล่นทุกคน</label>
+    <div class="bar"><button class="btn gold" id="gvGo">แจกของ</button></div>
+    <p class="mut" id="gvRes"></p></div>`}
   else if(admTab==='rs'){
     let rem=[],err='';try{rem=await rpc('cg_admin_removed_items')||[]}catch(er){err=er.message||'โหลดไม่ได้'}
     const ck='-webkit-user-select:auto;user-select:auto';
@@ -1930,6 +1939,17 @@ sheetEl.addEventListener('click',e=>{
     const r=await sb.rpc('cg_admin_grant_name_cards',{p_uid:uid,p_qty:qty});
     if(r.error)throw new Error(r.error.message);
     $('#nmRes').textContent='สำเร็จ: '+r.data.name+' มีบัตรเปลี่ยนชื่อ '+r.data.qty+' ใบ';toast('อัปเดตบัตรแล้ว')})});
+
+sheetEl.addEventListener('click',e=>{
+  if(!isAdmin||!e.target.closest('#gvGo'))return;
+  guard(async()=>{
+    const item=+$('#gvItem').value,all=$('#gvAll').checked,uid=parseInt($('#gvUid').value,10);
+    if(!item)throw new Error('เลือกไอเทมก่อน');
+    if(!all&&!uid)throw new Error('ใส่ UID หรือติ๊กแจกทุกคน');
+    if(all&&!confirm('แจกไอเทมนี้ให้ผู้เล่นทุกคน?'))return;
+    const r=await rpc('cg_admin_grant_item',{p_uid:all?0:uid,p_item:item,p_all:all});
+    $('#gvRes').textContent=all?`แจก "${r.item}" ให้ ${r.granted} คนแล้ว (คนที่มีอยู่แล้วข้าม)`:(r.granted?`แจก "${r.item}" แล้ว`:`ผู้เล่นนี้มี "${r.item}" อยู่แล้ว`);
+    toast('แจกของแล้ว')})});
 
 sheetEl.addEventListener('click',e=>{
   const one=e.target.closest('[data-purge]'),all=e.target.closest('[data-purge-all]'),go=e.target.closest('#rsGo');
