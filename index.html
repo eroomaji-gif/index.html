@@ -1721,7 +1721,7 @@ async function softDelete(id){
   if(r.error)throw new Error(r.error.message)}
 async function drawAdmin(){
   const st=sheetEl.scrollTop,sig=admTab+':'+((edit&&edit.id)||0)+':'+((qEdit&&qEdit.id)||0);
-  const tabs=[['items','ไอเทม'],['tap','เอฟเฟกต์กด'],['pose','ท่าทาง'],['ch','ตัวละคร'],['pk','แพ็กคริสตัล'],['qs','เควส'],['lv','เลเวล'],['ord','ออเดอร์'],['nm','ชื่อ/บัตร'],['gm','เกม'],['ui','รูป/วิดีโอ'],['bgm','เพลง'],['rs','รีเซ็ต/ล้างของ'],['gv','แจกของ']];
+  const tabs=[['items','ไอเทม'],['tap','เอฟเฟกต์กด'],['pose','ท่าทาง'],['ch','ตัวละคร'],['pk','แพ็กคริสตัล'],['qs','เควส'],['lv','เลเวล'],['ord','ออเดอร์'],['nm','ชื่อ/บัตร'],['gm','เกม'],['ui','รูป/วิดีโอ'],['bgm','เพลง'],['rs','รีเซ็ต/ล้างของ'],['gv','แจกของ'],['btn','ปุ่มหน้าจอ']];
   let body='';
   if(admTab==='items'){
     const all=await AC('items',()=>adminItems(false));
@@ -1854,6 +1854,9 @@ async function drawAdmin(){
     <div class="bar"><button class="btn" data-save-lv>＋ เพิ่มรางวัล</button></div></div>`+
     (rs.length?'<b style="display:block;margin:12px 0 6px">รางวัลที่ตั้งไว้</b>':'<p class="mut">ยังไม่มีรางวัลเลเวล</p>')+
     rs.map(x=>`<div class="row lvrow"><img src="${esc(x.image_url)}" alt=""><div class="tx"><b><span class="nob">LV.${x.level}</span>${esc(x.title)}</b><small>ต้องมี XP สะสม ${LV_T[x.level]!==undefined?LV_T[x.level].toLocaleString('en-US'):'-'}</small></div><button class="btn red" data-del-lv="${x.id}">ลบ</button></div>`).join('')}}
+  else if(admTab==='btn'){
+    await btnLoad();
+    body=`<p class="mut">นี่คือปุ่มทั้งหมดบนหน้าจอล็อบบี้ · กด “เปิดโค้ด” แล้ววางโค้ด HTML/CSS/JS ของปุ่มใหม่ กด “บันทึก” จะเปลี่ยนเฉพาะพื้นหลัง/ขอบ/เท็กซ์เจอร์ของปุ่ม ส่วนไอคอน ข้อความ ตัวเลข และจุดแจ้งเตือนยังอยู่ด้านหน้าและทำงานเหมือนเดิม · ไม่ใส่โค้ด = ใช้ปุ่มเริ่มต้น · ทุกคนเห็นปุ่มใหม่เหมือนกัน</p>`+BTNS.map(b=>{const on=!!BTNC[b[0]];return`<div class="row"><div class="tx"><b>${esc(b[1])}</b><small>${on?'ใช้โค้ดที่เขียนเอง':'ปุ่มเริ่มต้น'}</small></div><button class="btn gh" data-btnedit="${b[0]}">เปิดโค้ด</button>${on?`<button class="btn red" data-btnrst="${b[0]}">คืนค่า</button>`:''}</div>`}).join('')}
   else if(admTab==='ui'){
     await uiLoad();
     body=`<p class="mut">เลือกรูปหรือวิดีโอเพื่อแทนที่ได้ทันที · วิดีโอเล่นวนซ้ำอัตโนมัติ (ไม่มีเสียง) · ไฟล์ไม่เกิน 50MB · กด “คืนค่า” เพื่อกลับไปแบบเดิม</p>`+UIS.map(x=>{const u=UI[x[0]]||'';
@@ -2288,10 +2291,47 @@ $('#lpFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
   try{await uiUpload('login',f);lpMsg(f.type.startsWith('video/')?'เปลี่ยนวิดีโอพื้นหลังแล้ว':'เปลี่ยนรูปพื้นหลังแล้ว')}catch(err){lpMsg('อัปโหลดไม่สำเร็จ: '+(err.message||err),1)}};
 $('#lpRst').onclick=async()=>{if(!isAdmin)return;try{await uiReset('login');lpMsg('กลับไปใช้พื้นหลังเริ่มต้นแล้ว')}catch(err){lpMsg('ทำไม่สำเร็จ: '+(err.message||err),1)}};
 
+/* ===== ปุ่มหน้าจอที่แอดมินเปลี่ยนโค้ดได้ (เก็บใน app_settings คีย์ btn_custom) ===== */
+const BTNS=[['bF','เพื่อน','#bF'],['bS','ร้านค้า','#bS'],['bC','คลังของ','#bC'],['bA','ควบคุม','#bA'],['crBtn','คริสตัล (＋)','#crBtn'],['cta','ปล่อยตัวละครลงจอ','#cta'],['bAct','กิจกรรม','#bAct'],['bSet','ตั้งค่า','#bSet'],['team','ทีม','.nav button[data-t]'],['gpSel','เลือกเกม','#gpSel'],['gpGo','เริ่มเกม','#gpGo']];
+let BTNC={};try{BTNC=JSON.parse(localStorage.getItem('btn_cache')||'{}')||{}}catch(e){}
+function btnScoped(root){return new Proxy(document,{get(t,k){if(k==='querySelector'||k==='querySelectorAll'||k==='getElementById')return root[k].bind(root);const v=t[k];return typeof v==='function'?v.bind(t):v}})}
+function btnGeo(el,h){const c=getComputedStyle(el);h.style.inset='-'+c.borderTopWidth+' -'+c.borderRightWidth+' -'+c.borderBottomWidth+' -'+c.borderLeftWidth}
+function btnApply(){
+  if(!document.getElementById('btnCss')){const st=document.createElement('style');st.id='btnCss';st.textContent='.bcust{background:none!important;border-color:transparent!important;box-shadow:none!important;isolation:isolate}.bhost{position:absolute;z-index:-1;pointer-events:none;display:block}';document.head.appendChild(st)}
+  BTNS.forEach(b=>{const el=$(b[2]);if(!el)return;
+    let h=el.querySelector(':scope>.bhost');const code=BTNC[b[0]];
+    if(!code){if(h)h.remove();el.classList.remove('bcust');if(el.dataset.bpos){el.style.position='';delete el.dataset.bpos}return}
+    if(!h){h=document.createElement('span');h.className='bhost';h.attachShadow({mode:'open'});el.appendChild(h)}
+    if(!el.classList.contains('bcust'))el.classList.add('bcust');
+    if(getComputedStyle(el).position==='static'){el.style.position='relative';el.dataset.bpos='1'}
+    btnGeo(el,h);h.toggleAttribute('on',el.classList.contains('on'));
+    if(h.dataset.src===code)return;h.dataset.src=code;
+    const root=h.shadowRoot;root.innerHTML='<style>:host{display:block}</style>';const tpl=document.createElement('template');tpl.innerHTML=code;
+    const js=[...tpl.content.querySelectorAll('script')].map(x=>{const t=x.textContent;x.remove();return t});
+    root.appendChild(tpl.content);const d=btnScoped(root);
+    js.forEach(t=>{try{new Function('document','root',t)(d,root)}catch(err){console.error('ปุ่ม '+b[1],err)}})})}
+window.addEventListener('resize',()=>{try{BTNS.forEach(b=>{const el=$(b[2]),h=el&&el.querySelector(':scope>.bhost');if(h)btnGeo(el,h)})}catch(e){}});
+async function btnLoad(){try{const r=await sb.from('app_settings').select('value').eq('key','btn_custom').maybeSingle();if(r.error)return;let o={};try{o=JSON.parse((r.data&&r.data.value)||'{}')||{}}catch(e){}BTNC=o;try{localStorage.setItem('btn_cache',JSON.stringify(o))}catch(e){}btnApply()}catch(e){}}
+async function btnPut(){const r=await sb.from('app_settings').upsert({key:'btn_custom',value:JSON.stringify(BTNC),updated_at:new Date().toISOString()});if(r.error)throw new Error(r.error.message);try{localStorage.setItem('btn_cache',JSON.stringify(BTNC))}catch(e){}btnApply()}
+function btnEditor(id){
+  const b=BTNS.find(x=>x[0]===id);const old=document.getElementById('btnModal');if(old)old.remove();
+  const m=document.createElement('div');m.id='btnModal';m.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:12px';
+  m.innerHTML='<div style="width:min(720px,100%);max-height:100%;display:flex;flex-direction:column;gap:8px;background:#2a1a28;color:#fff;border-radius:16px;padding:14px;border:1px solid #6b4366"><b></b><span style="font-size:12px;opacity:.75">โค้ดนี้คือ “พื้นหลังของปุ่ม” (กรอบ สี เท็กซ์เจอร์ เงา) ให้ตัวนอกสุดกว้าง/สูง 100% · ตัวหนังสือ ไอคอน ตัวเลข จุดแดงจะวางทับด้านหน้าเอง · ว่างไว้แล้วบันทึก = ใช้ปุ่มเริ่มต้น</span><textarea spellcheck="false" placeholder="ว่างไว้ = ใช้ปุ่มเริ่มต้น" style="min-height:240px;flex:1;width:100%;background:#150c14;color:#f7e8f2;border:1px solid #5a3a55;border-radius:10px;padding:10px;font:13px/1.5 ui-monospace,Menlo,monospace;-webkit-user-select:text;user-select:text;caret-color:auto"></textarea><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn gh" data-c>ยกเลิก</button><button class="btn" data-s>บันทึก</button></div></div>';
+  m.querySelector('b').textContent='โค้ดปุ่ม: '+b[1];const ta=m.querySelector('textarea');ta.value=BTNC[id]||'';
+  m.querySelector('[data-c]').onclick=()=>m.remove();
+  m.querySelector('[data-s]').onclick=async()=>{const v=ta.value;if(v.trim())BTNC[id]=v;else delete BTNC[id];
+    try{await btnPut();m.remove();toast('บันทึกปุ่มแล้ว');drawAdmin()}catch(e){toast(e.message,1);await btnLoad()}};
+  document.body.appendChild(m);ta.focus()}
+sheetEl.addEventListener('click',e=>{const t=e.target.closest('[data-btnedit],[data-btnrst]');if(!t)return;
+  if(t.dataset.btnedit)return btnEditor(t.dataset.btnedit);
+  const id=t.dataset.btnrst;delete BTNC[id];btnPut().then(()=>{toast('คืนปุ่มเดิมแล้ว');drawAdmin()}).catch(e=>{toast(e.message,1);btnLoad()})});
+try{btnApply();const BO=new MutationObserver(()=>{if(BTNS.some(b=>{const el=$(b[2]);return BTNC[b[0]]&&el&&!el.querySelector(':scope>.bhost')}))btnApply();BTNS.forEach(b=>{const el=$(b[2]),h=el&&el.querySelector(':scope>.bhost');if(h)h.toggleAttribute('on',el.classList.contains('on'))})});BTNS.forEach(b=>{const el=$(b[2]);if(el)BO.observe(el,{childList:true,attributes:true,attributeFilter:['class']})})}catch(e){}
+
 /* เข้าเกม */
 async function enterGame(){
   if(entered)return;entered=true;LP.classList.add('hidden');app.classList.remove('hidden');profile();setTimeout(()=>{try{window.tmInit&&tmInit()}catch(e){}},1500);setTimeout(()=>{try{pcPrefetch()}catch(e){}},500);
   try{BGM.start();bgmLoad()}catch(e){}
+  try{btnLoad()}catch(e){}
   try{$('#bA').classList.toggle('hidden',!isAdmin);await load();if(OVL)ovlStart();else if(nativeOn()&&window.Android.isOverlayOn&&window.Android.isOverlayOn())setOut(true,true)}catch(e){toast(e.message,1);showChars()}
   setInterval(()=>{if(!document.hidden&&!sheetEl.classList.contains('on'))bgmLoad()},60000);
   let tk=0;setInterval(()=>{if(document.hidden||sheetEl.classList.contains('on')||shopOn()||Q.n||prefT)return;(++tk%10===0?load():refreshState()).catch(()=>{})},30000)}
