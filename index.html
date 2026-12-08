@@ -2471,6 +2471,11 @@ const GM_API={
     return{xp_gain:+d.gain||0,xp:XP,level:nl,level_up:nl>old}}
 };
 GM_API.notify=async(g,a)=>{gmNote(a.icon,a.text);return{ok:true}};
+/* บันทึกเวฟที่เล่นจบ → ตาราง cg_wave_progress · อนาคตผูกรางวัลได้ที่เหตุการณ์ 'cg-wave' */
+GM_API.waveClear=async(g,a)=>{
+  const r=await sb.rpc('cg_wave_clear',{p_run:a.run,p_wave:Math.floor(+a.wave||0)});if(r.error)throw new Error(r.error.message);
+  dispatchEvent(new CustomEvent('cg-wave',{detail:Object.assign({game_id:g.id},r.data)}));
+  return r.data};
 /* ===== PvZ: พืช/ซอมบี้ที่แอดมินสร้าง — ส่งต่อไปยัง Supabase (เซิร์ฟเวอร์ตรวจสิทธิ์แอดมินเองทุกครั้ง) ===== */
 const pvzCall=async(fn,args)=>{const r=await sb.rpc(fn,args||{});if(r.error)throw new Error(r.error.message);return r.data};
 GM_API.pvz_is_admin=async()=>(await pvzCall('pvz_is_admin'))===true;
