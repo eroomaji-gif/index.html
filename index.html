@@ -1768,8 +1768,9 @@ async function drawAdmin(){
     body=`<div class="row" style="flex-direction:column;align-items:stretch"><b>${e.id?'แก้ไขท่าทาง #'+e.id:'เพิ่มท่าทางใหม่'}</b>
     <input class="fld" id="p_name" placeholder="ชื่อท่าทาง" value="${esc(e.name)}">
     <input class="fld" id="p_price" type="number" min="0" placeholder="ราคา (คริสตัล)" value="${e.price}">
-    <input class="fld" id="p_file" type="file" accept=".json,application/json">
-    <p class="mut" style="margin:0">ไฟล์ท่าทาง .pose.json จากเว็บที่คุณสร้าง (สคริปต์ว่าตัวละครขยับยังไง มืออยู่ตรงไหน) ${e.id?'· ไม่เลือกไฟล์ใหม่ = ใช้ของเดิม':''}</p>
+    <input class="fld" id="p_file" type="file">
+    <p class="mut" style="margin:0">ไฟล์ท่าทาง .pose.json จากเว็บที่คุณสร้าง (สคริปต์ว่าตัวละครขยับยังไง มืออยู่ตรงไหน) รับทุกรูปแบบจากแอปสร้างท่า · หรือวางโค้ตท่าทางในช่องข้างล่างแทนการเลือกไฟล์ก็ได้ ${e.id?'· ไม่เลือกไฟล์ใหม่ = ใช้ของเดิม':''}</p>
+    <textarea class="fld" id="p_code" rows="4" placeholder="วางโค้ตท่าทางตรงนี้ (JSON จากแอปสร้างท่า) — ใช้เมื่อไม่ได้เลือกไฟล์" style="font-family:monospace;font-size:12px"></textarea>
     <input class="fld" id="p_cover" type="file" accept="image/*">
     <p class="mut" style="margin:0">รูปท่าทาง 1 รูป (โชว์ในร้านและช่องวงล้อ) ${e.id?'· ไม่เลือก = ใช้รูปเดิม':'· ไม่เลือก = ใช้รูป cover ในไฟล์ถ้ามี'}</p>
     <label class="mut" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="p_act" ${e.active!==false?'checked':''}> เปิดขายในร้าน</label>
@@ -2149,11 +2150,11 @@ sheetEl.addEventListener('click',e=>{const t=e.target.closest('[data-adm],[data-
   else if(d.savePose!==undefined)guard(async()=>{
     const name=$('#p_name').value.trim();if(!name)throw new Error('ใส่ชื่อท่าทาง');
     const price=Math.max(0,parseInt($('#p_price').value)||0),active=$('#p_act').checked,file=$('#p_file').files[0],cf=$('#p_cover').files[0],isEdit=!!(edit&&edit.id);
-    if(!file&&!isEdit)throw new Error('เลือกไฟล์ท่าทาง (.pose.json) ก่อน');
+    const code=(($('#p_code')||{}).value||'').trim();
+    if(!file&&!code&&!isEdit)throw new Error('เลือกไฟล์ท่าทาง (.pose.json) หรือวางโค้ตท่าทางก่อน');
     let cd=null,cover=isEdit?edit.image_url:null;
-    if(file){toast('กำลังอ่านและอัปโหลดท่าทาง…');let o;
-      try{o=JSON.parse((await file.text()).replace(/^\uFEFF/,''))}catch(x){throw new Error('อ่านไฟล์ไม่ได้ ต้องเป็นไฟล์ .pose.json')}
-      cd=PoseAPI.norm(o);
+    if(file||code){toast('กำลังอ่านและอัปโหลดท่าทาง…');
+      cd=PoseAPI.norm(file?await file.text():code);
       if(cd.sound&&/^data:/i.test(cd.sound))cd.sound=await tapUp(cd.sound);
       const upc={};for(const f of cd.fx)if(f.img&&/^data:/i.test(f.img))f.img=upc[f.img]||(upc[f.img]=await tapUp(f.img));
       if(cd.cover){if(!cf&&!isEdit)cover=await tapUp(cd.cover);delete cd.cover}}
@@ -3351,47 +3352,90 @@ const PMK=v=>{if(typeof v!=='string')return null;const k=v.trim().replace(/^mk:/
 /* ===== เอนจินท่าทาง v2 (ไฟล์เก่าเล่นได้เหมือนเดิม) =====
    จุดอ้างอิง (spec) ใช้ได้ทุกที่ที่เป็นตำแหน่ง: [x,y] | "handR" | "mk:handR" | {mark:"handR",dx:3,dy:-2} | {x,y,dx,dy}  (หน่วย % ของกรอบตัวละคร)
    มือซ้าย/ขวา (handL/handR) ระหว่างที่ท่ายกแขนอยู่ = ตำแหน่งมือจริงตามท่า ไม่ใช่ตำแหน่งยืนปกติ */
+/* ===== ตัวอ่านโค้ตท่าทางแบบไม่มีเงื่อนไข =====
+   รับได้ทุกรูปแบบที่แอปสร้างท่าส่งออก: ไฟล์ .pose.json / ข้อความ JSON ที่วางมา / JSON ที่ห่อด้วย {pose:…} {data:…} {char_data:…} / มี ```json ครอบ
+   / มี // คอมเมนต์ / ลูกน้ำท้าย / คีย์ไม่มีเครื่องหมายคำพูด / ไม่มี "format" ก็ได้
+   ไม่ตัดค่า ไม่บีบช่วงตัวเลข ไม่จำกัดจำนวนคีย์เฟรม/เอฟเฟกต์ — ใช้ตามที่แอปสร้างเป๊ะ ๆ (ค่าที่อ่านเป็นตัวเลขไม่ได้เท่านั้นที่ใช้ค่าเริ่มต้น) */
+const PN=(v,d)=>{v=typeof v==='string'?parseFloat(v):v;return typeof v==='number'&&isFinite(v)?v:d};
 const SPT=v=>{
   if(v==null)return null;
   if(typeof v==='string'){const m=PMK(v);return m?{m:m.slice(3),ox:0,oy:0}:null}
-  if(Array.isArray(v))return v.length>=2&&isFinite(v[0])&&isFinite(v[1])?{x:PZc(v[0],-100,200,50),y:PZc(v[1],-100,200,50),ox:0,oy:0}:null;
-  if(typeof v==='object'){const ox=PZc(v.dx,-300,300,0),oy=PZc(v.dy,-300,300,0),m=PMK(v.mark);
+  if(Array.isArray(v))return v.length>=2&&isFinite(parseFloat(v[0]))&&isFinite(parseFloat(v[1]))?{x:PN(v[0],50),y:PN(v[1],50),ox:0,oy:0}:null;
+  if(typeof v==='object'){const ox=PN(v.dx,0),oy=PN(v.dy,0),m=PMK(v.mark);
     if(m)return{m:m.slice(3),ox,oy};
-    if(v.x!=null&&v.y!=null&&isFinite(v.x)&&isFinite(v.y))return{x:PZc(v.x,-100,200,50),y:PZc(v.y,-100,200,50),ox,oy}}
+    if(v.x!=null&&v.y!=null&&isFinite(parseFloat(v.x))&&isFinite(parseFloat(v.y)))return{x:PN(v.x,50),y:PN(v.y,50),ox,oy}}
   return null};
 const FXC=(v,d)=>typeof v==='string'&&/^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\))$/i.test(v.trim())?v.trim():d;
-function poseNorm(o){
-  if(o&&o.pose&&typeof o.pose==='object')o=o.pose;
-  if(!o||typeof o!=='object'||o.format!=='pose')throw new Error('ไฟล์นี้ไม่ใช่ไฟล์ท่าทาง (ต้องมี \"format\":\"pose\")');
-  const dur=PZc(o.duration,.2,30,1.5),R={type:'pose',v:2,duration:dur,repeat:Math.round(PZc(o.repeat,1,10,1))};
-  const tt=k=>PZc(k.t,0,dur,0),kf=(a,mk)=>(Array.isArray(a)?a:[]).slice(0,80).map(k=>k&&typeof k==='object'?mk(k):null).filter(Boolean).sort((p,q)=>p.t-q.t);
-  const ease=k=>['linear','ease-in','ease-out','ease-in-out','ease'].includes(k.ease)?k.ease:'ease-in-out';
-  R.body=kf(o.body,k=>({t:tt(k),x:PZc(k.x,-300,300,0),y:PZc(k.y,-300,300,0),rot:PZc(k.rot,-1080,1080,0),ry:k.ry==null?null:PZc(k.ry,-1080,1080,0),sx:PZc(k.sx,.1,4,1),sy:PZc(k.sy,.1,4,1),ease:ease(k)}));
-  const pt=v=>{const mk=PMK(v);if(mk)return mk;return Array.isArray(v)&&v.length>=2&&isFinite(v[0])&&isFinite(v[1])?[PZc(v[0],-100,200,50),PZc(v[1],-100,200,50)]:null};
-  R.arms=kf(o.arms,k=>({t:tt(k),L:pt(k.L),R:pt(k.R),w:PZc(k.w,0,1,1)}));
-  R.head=kf(o.head,k=>({t:tt(k),rot:PZc(k.rot,-60,60,0)}));
-  R.fx=(Array.isArray(o.fx)?o.fx:[]).slice(0,80).map(k=>{
-    if(!k||typeof k!=='object'||!(k.emoji||k.img))return null;
+/* ล้างข้อความโค้ตให้เป็น JSON: ตัดคอมเมนต์/ลูกน้ำท้าย ใส่เครื่องหมายคำพูดให้คีย์ แปลง '…' เป็น "…" (ไม่รันโค้ต ไม่ใช้ eval) */
+function poseClean(t){let o='',i=0,last='';const n=t.length;
+  while(i<n){const c=t[i];
+    if(c==='"'||c==="'"||c==='`'){let j=i+1,b='';
+      while(j<n&&t[j]!==c){
+        if(t[j]==='\\'&&j+1<n){b+=(t[j+1]==="'"||t[j+1]==='`')?t[j+1]:t[j]+t[j+1];j+=2}
+        else{b+=t[j]==='"'?'\\"':t[j]==='\n'?'\\n':t[j]==='\r'?'':t[j]==='\t'?'\\t':t[j];j++}}
+      o+='"'+b+'"';last='"';i=j+1;continue}
+    if(c==='/'&&t[i+1]==='/'){while(i<n&&t[i]!=='\n')i++;continue}
+    if(c==='/'&&t[i+1]==='*'){const e=t.indexOf('*/',i+2);i=e<0?n:e+2;continue}
+    if(c===','){let j=i+1;while(j<n&&/\s/.test(t[j]))j++;if(t[j]==='}'||t[j]===']'){i++;continue}}
+    if(c==='.'&&/\d/.test(t[i+1]||'')&&!/[\d\w]/.test(last)){o+='0.';last='.';i++;continue}
+    if(c==='+'&&/[\d.]/.test(t[i+1]||'')&&!/[\d\w]/.test(last)){i++;continue}
+    if(/[A-Za-z_$]/.test(c)&&(last==='{'||last===',')){const m=t.slice(i).match(/^([A-Za-z_$][\w$]*)\s*:/);if(m){o+='"'+m[1]+'"';i+=m[1].length;last='"';continue}}
+    o+=c;if(!/\s/.test(c))last=c;i++}
+  return o}
+function poseParse(src){
+  if(src&&typeof src==='object')return src;
+  let s=String(src==null?'':src).replace(/^\uFEFF/,'').trim();
+  const fc=s.match(/```[a-z]*\s*([\s\S]*?)```/i);if(fc)s=fc[1].trim();
+  try{return JSON.parse(s)}catch(e){}
+  const a=s.search(/[{\[]/);if(a<0)throw new Error('ไม่พบโค้ตท่าทางในข้อความ/ไฟล์นี้');
+  const b=s.lastIndexOf(s[a]==='{'?'}':']');if(b<a)throw new Error('โค้ตท่าทางไม่ครบ (วงเล็บไม่ปิด)');
+  try{return JSON.parse(poseClean(s.slice(a,b+1)))}catch(e){throw new Error('อ่านโค้ตท่าทางไม่ได้: '+e.message)}}
+const POSEK=['body','arms','head','fx','scene','say','sound'];
+function poseFind(x,dp){dp=dp||0;if(!x||typeof x!=='object'||dp>8)return null;
+  if(!Array.isArray(x)&&(x.format==='pose'||x.type==='pose'||POSEK.some(k=>x[k]!=null)))return x;
+  for(const v of(Array.isArray(x)?x:Object.values(x))){const r=poseFind(v,dp+1);if(r)return r}return null}
+const BE=e=>typeof e==='string'&&/^\s*(linear|ease|ease-in|ease-out|ease-in-out|step-start|step-end|cubic-bezier\([^)]*\)|steps\([^)]*\))\s*$/i.test(e)?e.trim():'ease-in-out';
+const FE=e=>({linear:'linear','in':'in','ease-in':'in',out:'out','ease-out':'out',inout:'inout','ease-in-out':'inout',ease:'inout'})[String(e==null?'':e).trim().toLowerCase()]||'out';
+function poseNorm(src){
+  const o=poseFind(poseParse(src));
+  if(!o)throw new Error('ไม่พบข้อมูลท่าทางในโค้ต (ต้องมีอย่างน้อย 1 อย่างใน body / arms / head / fx / scene / say / sound)');
+  const arr=a=>Array.isArray(a)?a:(a&&typeof a==='object'?Object.values(a):[]);
+  const tOf=k=>Math.max(0,PN(k.t!=null?k.t:(k.time!=null?k.time:k.start),0));
+  const trk=(a,mk)=>arr(a).slice(0,5000).map(k=>k&&typeof k==='object'?mk(k):null).filter(Boolean).sort((p,q)=>p.t-q.t);
+  const R={type:'pose',v:2,repeat:Math.min(1000,Math.max(1,Math.round(PN(o.repeat,1))))};
+  R.body=trk(o.body,k=>{const sc=PN(k.scale,1);return{t:tOf(k),x:PN(k.x,0),y:PN(k.y,0),rot:PN(k.rot!=null?k.rot:k.rotate,0),ry:k.ry==null?null:PN(k.ry,0),sx:PN(k.sx!=null?k.sx:k.scaleX,sc),sy:PN(k.sy!=null?k.sy:k.scaleY,sc),ease:BE(k.ease)}});
+  const apt=v=>{if(v==null)return null;const mk=PMK(v);if(mk)return mk;
+    if(Array.isArray(v))return v.length>=2&&isFinite(parseFloat(v[0]))&&isFinite(parseFloat(v[1]))?[PN(v[0],50),PN(v[1],50)]:null;
+    if(typeof v==='object'){const m2=PMK(v.mark);if(m2)return m2;if(isFinite(parseFloat(v.x))&&isFinite(parseFloat(v.y)))return[PN(v.x,50),PN(v.y,50)]}
+    return null};
+  R.arms=trk(o.arms,k=>({t:tOf(k),L:apt(k.L!=null?k.L:(k.left!=null?k.left:k.l)),R:apt(k.R!=null?k.R:(k.right!=null?k.right:k.r)),w:Math.min(1,Math.max(0,PN(k.w,1)))}));
+  R.head=trk(o.head,k=>({t:tOf(k),rot:PN(k.rot!=null?k.rot:k.rotate,0)}));
+  R.fx=trk(o.fx,k=>{
+    const im0=k.img||k.image||k.src||k.sprite,img=typeof im0==='string'&&/^(https:|data:image\/)/i.test(im0)?im0:'',
+      emoji=k.emoji!=null?String(k.emoji):(k.text!=null?String(k.text):'');
+    if(!emoji&&!img)return null;
     const mk=PMK(k.mark)||PMK(k.x)||PMK(k.y),at=SPT(k.at)||(mk?{m:mk.slice(3),ox:0,oy:0}:null),to=SPT(k.to),ob=k.orbit&&typeof k.orbit==='object'?k.orbit:null,gr=Array.isArray(k.grip)?k.grip:null,
-      lay=['front','back','auto'].includes(k.layer)?k.layer:(ob?'auto':'front'),r0=PZc(k.rot0,-3600,3600,0);
-    let orbit=null;if(ob){const rx=PZc(ob.rx,0,300,20),ry=PZc(ob.ry,0,300,6);
-      orbit={rx,ry,rx1:PZc(ob.rx1,0,300,rx),ry1:PZc(ob.ry1,0,300,ry),turns:PZc(ob.turns,-30,30,1),phase:PZc(ob.phase,-3600,3600,0),depth:PZc(ob.depth,0,1,.25),c:SPT(ob.c||ob.center)}}
-    return{t:tt(k),emoji:String(k.emoji||'').slice(0,8),img:typeof k.img==='string'&&/^(https:|data:image\/)/.test(k.img)?k.img:'',mark:mk||'',x:PZc(k.x,-100,200,50),y:PZc(k.y,-100,200,20),dx:PZc(k.dx,-300,300,0),dy:PZc(k.dy,-300,300,-30),dur:PZc(k.dur,.2,12,1.2),size:PZc(k.size,8,256,28),count:Math.round(PZc(k.count,1,24,1)),
-      at,to,orbit,layer:lay,follow:!!k.follow,aim:!!k.aim,ease:['linear','in','out','inout'].includes(k.ease)?k.ease:'out',
-      s0:PZc(k.s0,0,8,.6),s1:PZc(k.s1,0,8,1.1),rot0:r0,rot1:PZc(k.rot1,-3600,3600,r0),spin:PZc(k.spin,-3600,3600,0),
-      fin:k['in']==null?null:PZc(k['in'],0,12,.2),fout:k.out==null?null:PZc(k.out,0,12,.3),gap:PZc(k.gap,0,3,.14),
-      gx:(gr?PZc(gr[0],-100,200,50):50)/100,gy:(gr?PZc(gr[1],-100,200,50):50)/100,glow:FXC(k.glow,'')}}).filter(Boolean);
-  R.scene=(Array.isArray(o.scene)?o.scene:[]).slice(0,30).map(k=>{   /* ฉาก: dim=ฉากมืด · flash=แฟลชเต็มจอ · ring=วงคลื่นขยายจากจุด */
-    if(!k||typeof k!=='object'||!['dim','flash','ring'].includes(k.type))return null;
+      lay=['front','back','auto'].includes(k.layer)?k.layer:(ob?'auto':'front'),r0=PN(k.rot0,0),pos=(v,d)=>{v=PN(v,d);return v>0?v:d};
+    let orbit=null;if(ob){const rx=Math.max(0,PN(ob.rx,20)),ry=Math.max(0,PN(ob.ry,6));
+      orbit={rx,ry,rx1:Math.max(0,PN(ob.rx1,rx)),ry1:Math.max(0,PN(ob.ry1,ry)),turns:PN(ob.turns,1),phase:PN(ob.phase,0),depth:PN(ob.depth,.25),c:SPT(ob.c||ob.center)}}
+    return{t:tOf(k),emoji:emoji.slice(0,64),img,mark:mk||'',x:PN(k.x,50),y:PN(k.y,20),dx:PN(k.dx,0),dy:PN(k.dy,-30),dur:pos(k.dur,1.2),size:pos(k.size,28),count:Math.min(500,Math.max(1,Math.round(PN(k.count,1)))),
+      at,to,orbit,layer:lay,follow:!!k.follow,aim:!!k.aim,ease:FE(k.ease),
+      s0:PN(k.s0,.6),s1:PN(k.s1,1.1),rot0:r0,rot1:PN(k.rot1,r0),spin:PN(k.spin,0),
+      fin:k['in']==null?null:Math.max(0,PN(k['in'],.2)),fout:k.out==null?null:Math.max(0,PN(k.out,.3)),gap:Math.max(0,PN(k.gap,.14)),
+      gx:(gr?PN(gr[0],50):50)/100,gy:(gr?PN(gr[1],50):50)/100,glow:FXC(k.glow,'')}});
+  R.scene=trk(o.scene,k=>{const ty=k.type||k.kind;if(!['dim','flash','ring'].includes(ty))return null;
     const mk=PMK(k.mark);
-    return{t:tt(k),type:k.type,dur:PZc(k.dur,.05,12,1),a:PZc(k.a,0,1,k.type==='dim'?.7:.6),fin:k['in']==null?null:PZc(k['in'],0,12,.3),fout:k.out==null?null:PZc(k.out,0,12,.3),
-      color:FXC(k.color,k.type==='dim'?'#02040a':'#ffffff'),at:SPT(k.at)||(mk?{m:mk.slice(3),ox:0,oy:0}:null),r0:PZc(k.r0,0,300,4),r1:PZc(k.r1,0,300,30),w:PZc(k.w,1,40,3)}}).filter(Boolean);
-  if(typeof o.say==='string'&&o.say.trim())R.say=o.say.trim().slice(0,60);
-  if(typeof o.sound==='string'&&/^(https:|data:audio\/)/.test(o.sound))R.sound=o.sound;
-  const cv=o.cover||o.icon;if(typeof cv==='string'&&/^(https:|data:image\/)/.test(cv))R.cover=cv;
-  if(o.team===true||o.team===1||o.team==='1')R.team=true;   /* ท่าพิเศษทั้งทีม: กดแล้วทุกคนในทีมเล่นตาม */
+    return{t:tOf(k),type:ty,dur:Math.max(.05,PN(k.dur,1)),a:PN(k.a,ty==='dim'?.7:.6),fin:k['in']==null?null:Math.max(0,PN(k['in'],.3)),fout:k.out==null?null:Math.max(0,PN(k.out,.3)),
+      color:FXC(k.color,ty==='dim'?'#02040a':'#ffffff'),at:SPT(k.at)||(mk?{m:mk.slice(3),ox:0,oy:0}:null),r0:Math.max(0,PN(k.r0,4)),r1:Math.max(0,PN(k.r1,30)),w:Math.max(0,PN(k.w,3))}});
+  /* ความยาวท่า: ใช้ตามที่ไฟล์ระบุ แต่ถ้ามีคีย์เฟรม/เอฟเฟกต์เลยเวลานั้นก็ขยายให้ ไม่ตัดทิ้ง */
+  const ends=[].concat(R.body,R.arms,R.head,R.scene).map(k=>k.t).concat(R.fx.map(f=>f.t+(f.count-1)*f.gap)),dd=PN(o.duration!=null?o.duration:o.length,0);
+  R.duration=Math.max(.2,dd>0?dd:1.5,...ends);
+  if(typeof o.say==='string'&&o.say.trim())R.say=o.say.trim().slice(0,500);
+  const sn=o.sound||o.audio;if(typeof sn==='string'&&/^(https:|data:audio\/)/i.test(sn))R.sound=sn;
+  const cv=o.cover||o.icon;if(typeof cv==='string'&&/^(https:|data:image\/)/i.test(cv))R.cover=cv;
+  if(o.team===true||o.team===1||o.team==='1')R.team=true;
   R.rev=Date.now();
-  if(!R.body.length&&!R.arms.length&&!R.head.length&&!R.fx.length&&!R.scene.length&&!R.say&&!R.sound)throw new Error('ไฟล์ท่าทางว่างเปล่า (ต้องมีอย่างน้อย 1 อย่างใน body / arms / head / fx / say / sound)');
+  if(!R.body.length&&!R.arms.length&&!R.head.length&&!R.fx.length&&!R.scene.length&&!R.say&&!R.sound)throw new Error('โค้ตท่าทางว่างเปล่า (ต้องมีอย่างน้อย 1 อย่างใน body / arms / head / fx / scene / say / sound)');
   return R}
 function getPose(id){
   if(CD[id]&&CD[id].type==='pose')return Promise.resolve(CD[id]);
