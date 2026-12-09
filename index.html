@@ -2155,7 +2155,7 @@ sheetEl.addEventListener('click',e=>{const t=e.target.closest('[data-adm],[data-
       try{o=JSON.parse((await file.text()).replace(/^\uFEFF/,''))}catch(x){throw new Error('อ่านไฟล์ไม่ได้ ต้องเป็นไฟล์ .pose.json')}
       cd=PoseAPI.norm(o);
       if(cd.sound&&/^data:/i.test(cd.sound))cd.sound=await tapUp(cd.sound);
-      for(const f of cd.fx)if(f.img&&/^data:/i.test(f.img))f.img=await tapUp(f.img);
+      const upc={};for(const f of cd.fx)if(f.img&&/^data:/i.test(f.img))f.img=upc[f.img]||(upc[f.img]=await tapUp(f.img));
       if(cd.cover){if(!cf&&!isEdit)cover=await tapUp(cd.cover);delete cd.cover}}
     if(cf)cover=await upImg(cf);
     if(!cover)throw new Error('เลือกรูปท่าทาง 1 รูป (หรือใส่ cover ไว้ในไฟล์ท่าทาง)');
@@ -3344,45 +3344,124 @@ function pickWeapon(j){
 
 /* ===== ท่าทางจากร้านค้า (ไอเทมหมวด pose) =====
    ใส่ท่าลงช่องวงล้อ 1-8 ได้ช่องละ 1 ท่า (บันทึกที่ Supabase ตาราง cg_wheel_slots) · กดช่องในล็อบบี้ = เล่นสคริปต์ท่าที่แนบกับไอเทม
-   ไฟล์ท่าทาง (.pose.json) เป็นข้อมูลล้วน ๆ ไม่มีโค้ดรันได้ — ดูรูปแบบในไฟล์ pose-format.md */
+   ไฟล์ท่าทาง (.pose.json) เป็นข้อมูลล้วน ๆ ไม่มีโค้ดรันได้ — ดูรูปแบบในไฟล์ pose-format.md (เอนจิน v2: เอฟเฟกต์ติดมือ/วนรอบ/พุ่งเข้าจุด + ฉากมืด/แฟลช/วงคลื่น) */
 const WPOS={},PQ={};let wslDone=false;
 const PZc=(v,a,b,d)=>{v=parseFloat(v);return isNaN(v)?d:Math.min(b,Math.max(a,v))};
 const PMK=v=>{if(typeof v!=='string')return null;const k=v.trim().replace(/^mk:/i,'').replace(/@.*$/,'').toLowerCase(),m=MKL.find(x=>x[0].toLowerCase()===k);return m?'mk:'+m[0]:null};
+/* ===== เอนจินท่าทาง v2 (ไฟล์เก่าเล่นได้เหมือนเดิม) =====
+   จุดอ้างอิง (spec) ใช้ได้ทุกที่ที่เป็นตำแหน่ง: [x,y] | "handR" | "mk:handR" | {mark:"handR",dx:3,dy:-2} | {x,y,dx,dy}  (หน่วย % ของกรอบตัวละคร)
+   มือซ้าย/ขวา (handL/handR) ระหว่างที่ท่ายกแขนอยู่ = ตำแหน่งมือจริงตามท่า ไม่ใช่ตำแหน่งยืนปกติ */
+const SPT=v=>{
+  if(v==null)return null;
+  if(typeof v==='string'){const m=PMK(v);return m?{m:m.slice(3),ox:0,oy:0}:null}
+  if(Array.isArray(v))return v.length>=2&&isFinite(v[0])&&isFinite(v[1])?{x:PZc(v[0],-100,200,50),y:PZc(v[1],-100,200,50),ox:0,oy:0}:null;
+  if(typeof v==='object'){const ox=PZc(v.dx,-300,300,0),oy=PZc(v.dy,-300,300,0),m=PMK(v.mark);
+    if(m)return{m:m.slice(3),ox,oy};
+    if(v.x!=null&&v.y!=null&&isFinite(v.x)&&isFinite(v.y))return{x:PZc(v.x,-100,200,50),y:PZc(v.y,-100,200,50),ox,oy}}
+  return null};
+const FXC=(v,d)=>typeof v==='string'&&/^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\))$/i.test(v.trim())?v.trim():d;
 function poseNorm(o){
   if(o&&o.pose&&typeof o.pose==='object')o=o.pose;
   if(!o||typeof o!=='object'||o.format!=='pose')throw new Error('ไฟล์นี้ไม่ใช่ไฟล์ท่าทาง (ต้องมี \"format\":\"pose\")');
-  const dur=PZc(o.duration,.2,30,1.5),R={type:'pose',v:1,duration:dur,repeat:Math.round(PZc(o.repeat,1,10,1))};
+  const dur=PZc(o.duration,.2,30,1.5),R={type:'pose',v:2,duration:dur,repeat:Math.round(PZc(o.repeat,1,10,1))};
   const tt=k=>PZc(k.t,0,dur,0),kf=(a,mk)=>(Array.isArray(a)?a:[]).slice(0,80).map(k=>k&&typeof k==='object'?mk(k):null).filter(Boolean).sort((p,q)=>p.t-q.t);
   const ease=k=>['linear','ease-in','ease-out','ease-in-out','ease'].includes(k.ease)?k.ease:'ease-in-out';
   R.body=kf(o.body,k=>({t:tt(k),x:PZc(k.x,-300,300,0),y:PZc(k.y,-300,300,0),rot:PZc(k.rot,-1080,1080,0),ry:k.ry==null?null:PZc(k.ry,-1080,1080,0),sx:PZc(k.sx,.1,4,1),sy:PZc(k.sy,.1,4,1),ease:ease(k)}));
   const pt=v=>{const mk=PMK(v);if(mk)return mk;return Array.isArray(v)&&v.length>=2&&isFinite(v[0])&&isFinite(v[1])?[PZc(v[0],-100,200,50),PZc(v[1],-100,200,50)]:null};
   R.arms=kf(o.arms,k=>({t:tt(k),L:pt(k.L),R:pt(k.R),w:PZc(k.w,0,1,1)}));
   R.head=kf(o.head,k=>({t:tt(k),rot:PZc(k.rot,-60,60,0)}));
-  R.fx=(Array.isArray(o.fx)?o.fx:[]).slice(0,40).map(k=>{
+  R.fx=(Array.isArray(o.fx)?o.fx:[]).slice(0,80).map(k=>{
     if(!k||typeof k!=='object'||!(k.emoji||k.img))return null;
-    const mk=PMK(k.mark)||PMK(k.x)||PMK(k.y);   /* mark:"eyeL" หรือใส่ชื่อมาร์กใน x / y */
-    return{t:tt(k),emoji:String(k.emoji||'').slice(0,8),img:typeof k.img==='string'&&/^(https:|data:image\/)/.test(k.img)?k.img:'',mark:mk||'',x:PZc(k.x,-100,200,50),y:PZc(k.y,-100,200,20),dx:PZc(k.dx,-300,300,0),dy:PZc(k.dy,-300,300,-30),dur:PZc(k.dur,.2,6,1.2),size:PZc(k.size,8,96,28),count:Math.round(PZc(k.count,1,12,1))}}).filter(Boolean);
+    const mk=PMK(k.mark)||PMK(k.x)||PMK(k.y),at=SPT(k.at)||(mk?{m:mk.slice(3),ox:0,oy:0}:null),to=SPT(k.to),ob=k.orbit&&typeof k.orbit==='object'?k.orbit:null,gr=Array.isArray(k.grip)?k.grip:null,
+      lay=['front','back','auto'].includes(k.layer)?k.layer:(ob?'auto':'front'),r0=PZc(k.rot0,-3600,3600,0);
+    let orbit=null;if(ob){const rx=PZc(ob.rx,0,300,20),ry=PZc(ob.ry,0,300,6);
+      orbit={rx,ry,rx1:PZc(ob.rx1,0,300,rx),ry1:PZc(ob.ry1,0,300,ry),turns:PZc(ob.turns,-30,30,1),phase:PZc(ob.phase,-3600,3600,0),depth:PZc(ob.depth,0,1,.25),c:SPT(ob.c||ob.center)}}
+    return{t:tt(k),emoji:String(k.emoji||'').slice(0,8),img:typeof k.img==='string'&&/^(https:|data:image\/)/.test(k.img)?k.img:'',mark:mk||'',x:PZc(k.x,-100,200,50),y:PZc(k.y,-100,200,20),dx:PZc(k.dx,-300,300,0),dy:PZc(k.dy,-300,300,-30),dur:PZc(k.dur,.2,12,1.2),size:PZc(k.size,8,256,28),count:Math.round(PZc(k.count,1,24,1)),
+      at,to,orbit,layer:lay,follow:!!k.follow,aim:!!k.aim,ease:['linear','in','out','inout'].includes(k.ease)?k.ease:'out',
+      s0:PZc(k.s0,0,8,.6),s1:PZc(k.s1,0,8,1.1),rot0:r0,rot1:PZc(k.rot1,-3600,3600,r0),spin:PZc(k.spin,-3600,3600,0),
+      fin:k['in']==null?null:PZc(k['in'],0,12,.2),fout:k.out==null?null:PZc(k.out,0,12,.3),gap:PZc(k.gap,0,3,.14),
+      gx:(gr?PZc(gr[0],-100,200,50):50)/100,gy:(gr?PZc(gr[1],-100,200,50):50)/100,glow:FXC(k.glow,'')}}).filter(Boolean);
+  R.scene=(Array.isArray(o.scene)?o.scene:[]).slice(0,30).map(k=>{   /* ฉาก: dim=ฉากมืด · flash=แฟลชเต็มจอ · ring=วงคลื่นขยายจากจุด */
+    if(!k||typeof k!=='object'||!['dim','flash','ring'].includes(k.type))return null;
+    const mk=PMK(k.mark);
+    return{t:tt(k),type:k.type,dur:PZc(k.dur,.05,12,1),a:PZc(k.a,0,1,k.type==='dim'?.7:.6),fin:k['in']==null?null:PZc(k['in'],0,12,.3),fout:k.out==null?null:PZc(k.out,0,12,.3),
+      color:FXC(k.color,k.type==='dim'?'#02040a':'#ffffff'),at:SPT(k.at)||(mk?{m:mk.slice(3),ox:0,oy:0}:null),r0:PZc(k.r0,0,300,4),r1:PZc(k.r1,0,300,30),w:PZc(k.w,1,40,3)}}).filter(Boolean);
   if(typeof o.say==='string'&&o.say.trim())R.say=o.say.trim().slice(0,60);
   if(typeof o.sound==='string'&&/^(https:|data:audio\/)/.test(o.sound))R.sound=o.sound;
   const cv=o.cover||o.icon;if(typeof cv==='string'&&/^(https:|data:image\/)/.test(cv))R.cover=cv;
   if(o.team===true||o.team===1||o.team==='1')R.team=true;   /* ท่าพิเศษทั้งทีม: กดแล้วทุกคนในทีมเล่นตาม */
   R.rev=Date.now();
-  if(!R.body.length&&!R.arms.length&&!R.head.length&&!R.fx.length&&!R.say&&!R.sound)throw new Error('ไฟล์ท่าทางว่างเปล่า (ต้องมีอย่างน้อย 1 อย่างใน body / arms / head / fx / say / sound)');
+  if(!R.body.length&&!R.arms.length&&!R.head.length&&!R.fx.length&&!R.scene.length&&!R.say&&!R.sound)throw new Error('ไฟล์ท่าทางว่างเปล่า (ต้องมีอย่างน้อย 1 อย่างใน body / arms / head / fx / say / sound)');
   return R}
 function getPose(id){
   if(CD[id]&&CD[id].type==='pose')return Promise.resolve(CD[id]);
   return PQ[id]||(PQ[id]=sb.from('cg_items').select('char_data').eq('id',id).maybeSingle().then(r=>{delete PQ[id];const d=r.data&&r.data.char_data;if(d&&d.type==='pose'){CD[id]=d;return d}return null},()=>{delete PQ[id];return null}))}
 const PS=new WeakMap(),ez=x=>x*x*(3-2*x);
-function poseStop(box){const st=PS.get(box);if(!st)return;PS.delete(box);try{st.anim&&st.anim.cancel()}catch(e){}cancelAnimationFrame(st.raf);st.tm.forEach(clearTimeout);if(st.pz&&st.c.pz===st.pz)st.c.pz=null}
+function poseStop(box,keep){const st=PS.get(box);if(!st)return;PS.delete(box);try{st.anim&&st.anim.cancel()}catch(e){}cancelAnimationFrame(st.raf);st.tm.forEach(clearTimeout);if(st.pz&&st.c.pz===st.pz)st.c.pz=null;
+  if(!keep){st.dead=true;cancelAnimationFrame(st.fr);(st.els||[]).forEach(x=>{try{x.remove()}catch(e){}})}}   /* keep=จบท่าตามปกติ: ปล่อยเอฟเฟกต์ที่ยังลอยอยู่เล่นจนจบเอง */
 function seg(a,t){if(!a||!a.length)return null;const n=a.length;if(t<=a[0].t)return[a[0],a[0],0];if(t>=a[n-1].t)return[a[n-1],a[n-1],0];
   for(let i=0;i<n-1;i++)if(t<a[i+1].t){const d=a[i+1].t-a[i].t;return[a[i],a[i+1],d>0?(t-a[i].t)/d:0]}return null}
-function poseFx(box,f,ch){try{const ar=app.getBoundingClientRect(),r=box.getBoundingClientRect(),e=document.createElement('div');
-  let X=f.x,Y=f.y;if(f.mark&&ch&&ch.markPct){const p=ch.markPct(f.mark);if(p){X=p[0];Y=p[1]}}
-  e.style.cssText=`position:absolute;z-index:11;pointer-events:none;width:${f.size}px;height:${f.size}px;font-size:${f.size*.9}px;line-height:${f.size}px;text-align:center;left:${r.left-ar.left+r.width*X/100-f.size/2}px;top:${r.top-ar.top+r.height*Y/100-f.size/2}px`;
-  if(f.img){const im=new Image();im.src=f.img;im.draggable=false;im.style.cssText='width:100%;height:100%;object-fit:contain';e.appendChild(im)}else e.textContent=f.emoji;
-  app.appendChild(e);const dx=r.width*f.dx/100,dy=r.height*f.dy/100;
-  const a=e.animate([{opacity:0,transform:'translate(0,0) scale(.6)'},{opacity:1,offset:.2},{opacity:1,offset:.7},{opacity:0,transform:`translate(${dx}px,${dy}px) scale(1.1)`}],{duration:f.dur*1000,easing:'ease-out'});
-  a.onfinish=a.oncancel=()=>e.remove();setTimeout(()=>e.remove(),f.dur*1000+600)}catch(x){}}
+/* ---- เอฟเฟกต์ v2: ทุกชิ้นคำนวณตำแหน่งต่อเฟรม (ตามตัวละคร/มือที่ขยับ) ---- */
+const FXE={linear:p=>p,in:p=>p*p,out:p=>1-(1-p)*(1-p),inout:p=>p*p*(3-2*p)};
+function ptOf(ch,st,sp){
+  let x=50,y=50;
+  if(sp&&sp.m){let p=null;const z=sp.m==='handL'?'L':sp.m==='handR'?'R':'',a=z&&st&&st.pz&&st.pz[z];
+    if(a&&a.w>.35)p=[a.x,a.y];
+    if(!p){try{p=ch.markPct('mk:'+sp.m)}catch(e){}}
+    p=p||[50,50];x=p[0];y=p[1]}
+  else if(sp&&sp.x!=null){x=sp.x;y=sp.y}
+  return[x+((sp&&sp.ox)||0),y+((sp&&sp.oy)||0)]}
+function fxFill(f){
+  if(f._g)return f._g;
+  const at=f.at||(f.mark?{m:String(f.mark).replace(/^mk:/i,''),ox:0,oy:0}:{x:f.x==null?50:f.x,y:f.y==null?20:f.y,ox:0,oy:0}),dur=f.dur||1.2;
+  return f._g=Object.assign({s0:.6,s1:1.1,rot0:0,spin:0,gx:.5,gy:.5,ease:'out',gap:.14,dx:0,dy:-30,count:1,size:28,glow:'',layer:f.orbit?'auto':'front'},f,{at,dur,rot1:f.rot1==null?(f.rot0||0):f.rot1,fin:f.fin==null?.2*dur:f.fin,fout:f.fout==null?.3*dur:f.fout})}
+function fxEl(g){
+  const e=document.createElement('div');
+  e.style.cssText=`position:absolute;left:0;top:0;z-index:11;pointer-events:none;opacity:0;width:${g.size}px;height:${g.size}px;font-size:${g.size*.9}px;line-height:${g.size}px;text-align:center;will-change:transform,opacity;transform-origin:${g.gx*100}% ${g.gy*100}%`+(g.glow?`;filter:drop-shadow(0 0 8px ${g.glow})`:'');
+  if(g.img){const im=new Image();im.src=g.img;im.draggable=false;im.style.cssText='width:100%;height:100%;object-fit:contain;display:block';im.onerror=()=>{im.remove();e.textContent=g.emoji||''};e.appendChild(im)}else e.textContent=g.emoji;
+  return e}
+function fxSpawn(st,box,ch,f,n){
+  try{const g=fxFill(f),e=fxEl(g);app.appendChild(e);
+    const it={e,g,n,t0:performance.now(),back:false,s:null};
+    if(!g.follow)it.s={a:ptOf(ch,st,g.at),b:g.to?ptOf(ch,st,g.to):null,c:g.orbit&&g.orbit.c?ptOf(ch,st,g.orbit.c):null};
+    (st.items||(st.items=[])).push(it);(st.els||(st.els=[])).push(e);
+    if(!st.fr)st.fr=requestAnimationFrame(()=>fxTick(st,box,ch))}catch(x){}}
+function fxTick(st,box,ch){
+  st.fr=0;if(st.dead||!st.items)return;
+  try{const now=performance.now(),r=box.getBoundingClientRect(),stage=box.parentNode;
+    st.items=st.items.filter(it=>{
+      const g=it.g,el=now-it.t0,p=el/(g.dur*1000);
+      if(p>=1){it.e.remove();return false}
+      const k=(FXE[g.ease]||FXE.out)(p),sv=it.s,A=sv?sv.a:ptOf(ch,st,g.at);
+      let X,Y,ang=g.rot0+(g.rot1-g.rot0)*p+g.spin*el/1000,dep=1,sc=g.s0+(g.s1-g.s0)*p;
+      if(g.orbit){   /* วนรอบจุดศูนย์กลาง (กลางวงขยับไปหา to ได้ · รัศมีหดได้ rx→rx1) */
+        const o=g.orbit,c0=sv?(sv.c||A):(o.c?ptOf(ch,st,o.c):A),c1=g.to?(sv?sv.b:ptOf(ch,st,g.to)):c0,
+          cx=c0[0]+(c1[0]-c0[0])*k,cy=c0[1]+(c1[1]-c0[1])*k,rx=o.rx+(o.rx1-o.rx)*k,ry=o.ry+(o.ry1-o.ry)*k,
+          a=(o.phase+o.turns*360*p+it.n*360/g.count)*Math.PI/180;
+        X=cx+rx*Math.cos(a);Y=cy+ry*Math.sin(a);dep=Math.sin(a);sc*=1+o.depth*dep}
+      else{const B=g.to?(sv?sv.b:ptOf(ch,st,g.to)):[A[0]+g.dx,A[1]+g.dy];
+        X=A[0]+(B[0]-A[0])*k;Y=A[1]+(B[1]-A[1])*k;
+        if(g.aim)ang+=Math.atan2((B[1]-A[1])*r.height,(B[0]-A[0])*r.width)*180/Math.PI}
+      const back=g.layer==='back'||(g.layer==='auto'&&dep<0);
+      if(back!==it.back){it.back=back;it.e.style.zIndex=back?0:11;if(back)stage.insertBefore(it.e,box);else app.appendChild(it.e)}
+      const op=it.e.offsetParent||(back?stage:app),hr=op.getBoundingClientRect(),
+        px=r.left-hr.left+r.width*X/100-g.size*g.gx,py=r.top-hr.top+r.height*Y/100-g.size*g.gy;
+      it.e.style.opacity=Math.max(0,Math.min(1,g.fin>0?el/1000/g.fin:1,g.fout>0?(g.dur-el/1000)/g.fout:1));
+      it.e.style.transform=`translate(${px}px,${py}px) rotate(${ang}deg) scale(${Math.max(0,sc)})`;
+      return true})}catch(x){}
+  if(st.items&&st.items.length&&!st.dead)st.fr=requestAnimationFrame(()=>fxTick(st,box,ch))}
+function sceneRun(st,box,ch,s){
+  try{const dur=s.dur*1000,fi=s.fin==null?.25*s.dur:s.fin,fo=s.fout==null?.25*s.dur:s.fout,
+      a=Math.min(.99,Math.max(.01,fi/s.dur)),b=Math.max(a,1-fo/s.dur),e=document.createElement('div');let kf;
+    if(s.type==='ring'){const P=ptOf(ch,st,s.at||{x:50,y:55,ox:0,oy:0}),r=box.getBoundingClientRect(),hr=app.getBoundingClientRect(),d=Math.max(2,r.width*s.r0/100*2);
+      e.style.cssText=`position:absolute;z-index:11;pointer-events:none;border-radius:50%;border:${s.w}px solid ${s.color};box-sizing:border-box;width:${d}px;height:${d}px;left:${r.left-hr.left+r.width*P[0]/100-d/2}px;top:${r.top-hr.top+r.height*P[1]/100-d/2}px;opacity:0`;
+      app.appendChild(e);kf=[{opacity:s.a,transform:'scale(1)'},{opacity:0,transform:`scale(${Math.max(.01,s.r1/Math.max(.01,s.r0))})`}]}
+    else{e.style.cssText=`position:absolute;pointer-events:none;opacity:0;background:${s.color}`;
+      if(s.type==='dim'){e.style.cssText+=';left:-100vw;top:-100vh;width:300vw;height:300vh;z-index:0';box.parentNode.insertBefore(e,box)}   /* มืดเฉพาะฉากหลัง ตัวละครยังสว่าง */
+      else{e.style.cssText+=';left:0;top:0;right:0;bottom:0;z-index:11';app.appendChild(e)}
+      kf=[{opacity:0,offset:0},{opacity:s.a,offset:a},{opacity:s.a,offset:b},{opacity:0,offset:1}]}
+    (st.els||(st.els=[])).push(e);
+    const an=e.animate(kf,{duration:dur,easing:'linear'});an.onfinish=an.oncancel=()=>e.remove();setTimeout(()=>e.remove(),dur+500)}catch(x){}}
 function poseSay(box,t,ms){if(box===petEl)return toast(t);say.textContent=t;say.classList.add('on');clearTimeout(speak.h);speak.h=setTimeout(()=>say.classList.remove('on'),Math.max(1600,ms))}
 function poseRun(ch,box,d,remote){
   if(!d||d.type!=='pose')return;poseStop(box);
@@ -3393,7 +3472,7 @@ function poseRun(ch,box,d,remote){
   if((d.arms&&d.arms.length)||(d.head&&d.head.length)){   /* มือ/หัว: ให้เอนจินหุ่นขยับต่อเฟรม (ตัวละครแบบรูปเดียวไม่มีแขนจะข้ามส่วนมือ) */
     const t0=performance.now(),pz=st.pz={L:{x:50,y:50,w:0},R:{x:50,y:50,w:0},head:0};
     const tick=now=>{if(PS.get(box)!==st)return;const el=now-t0;
-      if(el>=total||c.drag){poseStop(box);return}
+      if(el>=total||c.drag){poseStop(box,!c.drag);return}
       const tt=(el%dur)/1000,ramp=Math.min(1,el/160,(total-el)/160),ar=seg(d.arms,tt);
       ['L','R'].forEach(sd=>{const o=pz[sd];if(!ar){o.w=0;return}
         const rs=v=>typeof v==='string'?ch.markPct(v):v,a=ar[0],b=ar[1],pa=rs(a[sd]),pb=rs(b[sd]),A=pa||pb;if(!A){o.w=0;return}
@@ -3402,9 +3481,10 @@ function poseRun(ch,box,d,remote){
       const hs=seg(d.head,tt);pz.head=hs?(hs[0].rot+(hs[1].rot-hs[0].rot)*ez(hs[2]))*ramp:0;
       c.pz=pz;st.raf=requestAnimationFrame(tick)};
     st.raf=requestAnimationFrame(tick)}
-  (d.fx||[]).forEach(f=>{for(let r=0;r<rep;r++)for(let n=0;n<f.count;n++)st.tm.push(setTimeout(()=>{if(PS.get(box)===st)poseFx(box,f,ch)},(f.t+r*d.duration)*1000+n*140))});
+  (d.fx||[]).forEach(f=>{const gp=(f.gap==null?.14:f.gap)*1000;for(let r=0;r<rep;r++)for(let n=0;n<(f.count||1);n++)st.tm.push(setTimeout(()=>{if(PS.get(box)===st)fxSpawn(st,box,ch,f,n)},(f.t+r*d.duration)*1000+n*gp))});
+  (d.scene||[]).forEach(s=>{for(let r=0;r<rep;r++)st.tm.push(setTimeout(()=>{if(PS.get(box)===st)sceneRun(st,box,ch,s)},(s.t+r*d.duration)*1000))});
   if(!remote){if(d.say)poseSay(box,d.say,total);if(d.sound){try{const a=new Audio(d.sound);a.volume=.8;a.play().catch(()=>{})}catch(e){}}}
-  st.tm.push(setTimeout(()=>{if(PS.get(box)===st)poseStop(box)},total+80))}
+  st.tm.push(setTimeout(()=>{if(PS.get(box)===st)poseStop(box,true)},total+80))}
 async function playPose(id,box){
   const d=await getPose(id);if(!d)return toast('โหลดท่าทางไม่ได้',1);
   box=box||mb;
