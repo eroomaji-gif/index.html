@@ -1122,9 +1122,12 @@ const forceDef=()=>{try{return localStorage.getItem(FD_KEY)==='1'}catch(e){retur
 const setForceDef=v=>{try{v?localStorage.setItem(FD_KEY,'1'):localStorage.removeItem(FD_KEY)}catch(e){}};
 /* รายการไอเทมแบบเบา: ไม่ดึง char_data (ไฟล์ตัวละครใหญ่มาก ทำให้แอปหน่วงทุกครั้งที่โหลด) */
 const ICOLS='id,slot,name,price,gender,image_url,anchor,ox,oy,sc,z,active,sort';
+/* ไอเทม [GM] (ซ่อนจากร้านค้าสำหรับคนทั่วไปเท่านั้น): ต้องโหลดให้ "ทุกเครื่อง" เสมอ แม้ปิด active ไว้
+   ไม่งั้นพอแอดมินกดใช้/สวมใส่ คนอื่นจะมองไม่เห็น เพราะเครื่องของคนอื่นไม่มีข้อมูลไอเทมนี้ใน items[] เลย */
+const GM_OR='active.eq.true,and(active.eq.false,name.ilike.*[GM]*)';
 async function fetchItems(){
-  let r=await sb.from('cg_items').select(ICOLS).eq('active',true).order('sort').order('id');
-  if(r.error)r=await sb.from('cg_items').select('*').eq('active',true).order('sort').order('id');
+  let r=await sb.from('cg_items').select(ICOLS).or(GM_OR).order('sort').order('id');
+  if(r.error)r=await sb.from('cg_items').select('*').or(GM_OR).order('sort').order('id');
   const rows=r.data||[];rows.forEach(x=>{if(x.char_data){CD[x.id]=x.char_data;delete x.char_data}});return rows}
 /* ไอเทมที่ผู้เล่นเป็นเจ้าของ/ใส่อยู่ แม้แอดมินปิดขายหรือลบออกจากร้านแล้ว ต้องยังโหลดมาให้ใช้ได้ */
 const missTried=new Set(),needId=id=>S.owned.includes(id)||Object.values(S.equipped).some(v=>+v===id);
@@ -1894,7 +1897,8 @@ async function drawAdmin(){
       <button class="btn gh" data-gm-up="${esc(g.id)}" ${i?'':'disabled'}>↑</button><button class="btn gh" data-gm-dn="${esc(g.id)}" ${i<GM.length-1?'':'disabled'}>↓</button><button class="btn red" data-gm-del="${esc(g.id)}">ลบ</button></div>`).join(''):'<p class="mut">ยังไม่มีเกม</p>')+
     `<b style="display:block;margin:14px 0 6px">🎨 พื้นหลังปุ่ม</b>`+bt('sel','ปุ่ม “เลือก” (ส้ม)')+bt('go','ปุ่ม “เริ่ม” (เหลือง)')}
   else if(admTab==='gv'){
-    const its=[...(await AC('chars',()=>adminItems(true))),...(await AC('items',()=>adminItems(false)))];
+    /* เดิมดึงแค่ไอเทมทั่วไป+ตัวละคร ขาดท่าทาง/เอฟเฟกต์กด ทำให้แอดมินแจกท่าทางไม่ได้ เพิ่มสองแหล่งนี้เข้ามาด้วย */
+    const its=[...(await AC('chars',()=>adminItems(true))),...(await AC('items',()=>adminItems(false))),...(await AC('tap',adminTap)),...(await AC('pose',adminPose))];
     body=`<div class="row" style="flex-direction:column;align-items:stretch"><b>🎁 แจกไอเทมเข้าคลังผู้เล่นโดยตรง</b>
     <small class="mut">เลือกไอเทม/ตัวละคร แล้วใส่ UID 8 หลักของผู้เล่น หรือติ๊กแจกทุกคน · คนที่มีอยู่แล้วจะไม่ได้ซ้ำ</small>
     <select class="fld" id="gvItem">${its.map(i=>`<option value="${i.id}">#${i.id} · ${esc(i.slot)} · ${esc(i.name||'')}</option>`).join('')}</select>
