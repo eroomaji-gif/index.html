@@ -54,30 +54,29 @@ input:focus{border-color:var(--acc)}
 </style></head><body><div id="app"></div>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const MAIN_URL='https://suphasan887-beep.github.io/index.html/',SB_URL='https://ztkqtvdllpzjsvlqxzni.supabase.co',SB_KEY='sb_publishable_BkDeJmZYwMys8OP4eMkpVQ_F6hrJ35t',BUCKET='videos',TK='main_access_token';
+const SB_URL='https://ztkqtvdllpzjsvlqxzni.supabase.co',SB_KEY='sb_publishable_BkDeJmZYwMys8OP4eMkpVQ_F6hrJ35t',BUCKET='videos';
 let db,user,isAdmin=false,vids=[],liked=new Set(),q='',pause=0,tm;
 const toast=m=>{let t=$('#toast');if(!t){t=document.createElement('div');t.id='toast';document.body.appendChild(t)}t.textContent=m;t.hidden=false;clearTimeout(tm);tm=setTimeout(()=>t.hidden=true,2800)};
-/* ---- โทเค็นจากหน้าหลัก (#at=...) ไม่บังคับ: ไม่มีก็เข้าแบบผู้เยี่ยมชม ---- */
-const jwtExp=t=>{try{return JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).exp*1000}catch(e){return 0}};
-const drop=()=>{try{sessionStorage.removeItem(TK)}catch(e){}};
-function takeToken(){let t=new URLSearchParams(location.hash.slice(1)).get('at');
- if(t){try{sessionStorage.setItem(TK,t)}catch(e){}history.replaceState(null,'',location.pathname+location.search)}
- else{try{t=sessionStorage.getItem(TK)}catch(e){}}return t}
-const mk=t=>supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},...(t?{global:{headers:{Authorization:'Bearer '+t}}}:{})});
-(async()=>{let t=takeToken(),u=null;db=mk();user={id:null,name:'ผู้เยี่ยมชม',av:''};
- if(t&&jwtExp(t)>Date.now()+5000){const{data,error}=await mk().auth.getUser(t);if(!error)u=data.user}
- if(u){db=mk(t);
-  const[{data:p},{data:ad}]=await Promise.all([db.from('profiles').select('username,avatar_url').eq('id',u.id).maybeSingle(),db.from('admins').select('user_id').eq('user_id',u.id).maybeSingle()]);
-  user={id:u.id,name:p?.username||u.user_metadata?.username||u.email?.split('@')[0]||'ผู้ใช้',av:p?.avatar_url||''};isAdmin=!!ad}
- else if(t)drop();
+/* ---- ล็อกอิน Google ผ่าน Supabase Auth (ใช้เซสชันเดียวกับเกม: lobby-auth) ---- */
+function loginView(msg){$('#app').innerHTML=`<div class="gate"><div><div class="gi">🎬</div><h2>เข้าสู่ระบบ</h2><p>${esc(msg||'ล็อกอินเพื่อดูคลิป')}</p><button class="pri" id="gb">เข้าสู่ระบบด้วย Google</button></div></div>`;
+ $('#gb').onclick=async()=>{const{error}=await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account'}}});if(error)toast('เชื่อมต่อ Google ไม่ได้: '+error.message)}}
+(async()=>{db=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce',storageKey:'lobby-auth'}});
+ const qs=new URLSearchParams(location.search),err=qs.get('error_description')||qs.get('error');
+ const{data:{session}}=await db.auth.getSession();
+ if(!session)return loginView(err&&'เข้าสู่ระบบไม่สำเร็จ: '+err);
+ db.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT')location.reload()});
+ const u=session.user,md=u.user_metadata||{};
+ const[{data:p},{data:ad}]=await Promise.all([db.from('profiles').select('username,avatar_url').eq('id',u.id).maybeSingle(),db.rpc('is_rental_admin')]);
+ user={id:u.id,name:p?.username||md.full_name||md.name||u.email?.split('@')[0]||'ผู้ใช้',av:p?.avatar_url||md.avatar_url||''};isAdmin=ad===true;
  draw();load();autoplay()})();
 /* ---- หน้าหลัก ---- */
-function draw(){$('#app').innerHTML=`<div class="wrap"><div class="top"><div class="av">${user.av?`<img src="${esc(user.av)}" alt="">`:esc(user.name.charAt(0).toUpperCase())}</div><div class="pill">${esc(user.name)}</div>${isAdmin?'<button class="add" id="ad" aria-label="เพิ่มวิดีโอ">+</button>':''}</div>
+function draw(){$('#app').innerHTML=`<div class="wrap"><div class="top"><div class="av">${user.av?`<img src="${esc(user.av)}" alt="">`:esc(user.name.charAt(0).toUpperCase())}</div><div class="pill">${esc(user.name)}</div>${isAdmin?'<button class="add" id="ad" aria-label="เพิ่มวิดีโอ">+</button>':''}<button id="out">ออก</button></div>
 <div class="sb"><input id="q" placeholder="ค้นหาชื่อคลิป" enterkeyhint="search" autocomplete="off"><button id="qb" aria-label="ค้นหา"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button></div>
 <div class="tr" id="tr"></div><div class="gd" id="gd"></div></div>`;
  const s=()=>{q=$('#q').value.trim().toLowerCase();render()};
  $('#q').oninput=s;$('#q').onkeydown=e=>{if(e.key==='Enter'){s();e.target.blur()}};$('#qb').onclick=s;
  if(isAdmin)$('#ad').onclick=addSheet;
+ $('#out').onclick=()=>db.auth.signOut({scope:'local'});
  const tr=$('#tr');['pointerdown','wheel','touchstart'].forEach(ev=>tr.addEventListener(ev,()=>pause=Date.now()+8000,{passive:true}));
  [tr,$('#gd')].forEach(x=>x.onclick=e=>{const c=e.target.closest('.cd');if(c)play(c.dataset.id)})}
 async function load(){const[a,l]=await Promise.all([db.from('videos').select('*').order('created_at',{ascending:true}),db.from('video_likes').select('video_id')]);
