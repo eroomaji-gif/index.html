@@ -55,22 +55,19 @@ const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>
 const MAIN_URL='https://suphasan887-beep.github.io/index.html/',SB_URL='https://ztkqtvdllpzjsvlqxzni.supabase.co',SB_KEY='sb_publishable_BkDeJmZYwMys8OP4eMkpVQ_F6hrJ35t',BUCKET='videos',TK='main_access_token';
 let db,user,isAdmin=false,vids=[],liked=new Set(),q='',pause=0,tm;
 const toast=m=>{let t=$('#toast');if(!t){t=document.createElement('div');t.id='toast';document.body.appendChild(t)}t.textContent=m;t.hidden=false;clearTimeout(tm);tm=setTimeout(()=>t.hidden=true,2800)};
-/* ---- รับโทเค็นจากหน้าหลัก (#at=...) ---- */
+/* ---- โทเค็นจากหน้าหลัก (#at=...) ไม่บังคับ: ไม่มีก็เข้าแบบผู้เยี่ยมชม ---- */
 const jwtExp=t=>{try{return JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).exp*1000}catch(e){return 0}};
 const drop=()=>{try{sessionStorage.removeItem(TK)}catch(e){}};
 function takeToken(){let t=new URLSearchParams(location.hash.slice(1)).get('at');
  if(t){try{sessionStorage.setItem(TK,t)}catch(e){}history.replaceState(null,'',location.pathname+location.search)}
  else{try{t=sessionStorage.getItem(TK)}catch(e){}}return t}
-function gate(k){const T=k==='direct'?['เข้าจากหน้าหลักเท่านั้น','หน้านี้ต้องกดเข้ามาจากหน้าหลักของเรา']:['โทเค็นหมดอายุ','กลับไปที่หน้าหลักแล้วกดเข้าใหม่อีกครั้ง'];let n=5;
- const d=document.createElement('div');d.className='gate';d.innerHTML=`<div><div class="gi">${k==='direct'?'🔒':'⏱'}</div><h2>${T[0]}</h2><p>${T[1]}</p><p id="gc"></p><button class="pri" id="gb">กลับหน้าหลัก</button></div>`;document.body.appendChild(d);
- const go=()=>location.replace(MAIN_URL),c=$('#gc'),p=()=>c.innerHTML='จะพากลับใน <b>'+n+'</b> วินาที';p();$('#gb').onclick=go;setInterval(()=>{--n<=0?go():p()},1000)}
 const mk=t=>supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},...(t?{global:{headers:{Authorization:'Bearer '+t}}}:{})});
-(async()=>{const t=takeToken();if(!t)return gate('direct');
- if(jwtExp(t)<Date.now()+5000){drop();return gate('expired')}
- const{data,error}=await mk().auth.getUser(t);if(error||!data.user){drop();return gate('expired')}
- const u=data.user;db=mk(t);
- const[{data:p},{data:ad}]=await Promise.all([db.from('profiles').select('username,avatar_url').eq('id',u.id).maybeSingle(),db.from('admins').select('user_id').eq('user_id',u.id).maybeSingle()]);
- user={id:u.id,name:p?.username||u.user_metadata?.username||u.email?.split('@')[0]||'ผู้ใช้',av:p?.avatar_url||''};isAdmin=!!ad;
+(async()=>{let t=takeToken(),u=null;db=mk();user={id:null,name:'ผู้เยี่ยมชม',av:''};
+ if(t&&jwtExp(t)>Date.now()+5000){const{data,error}=await mk().auth.getUser(t);if(!error)u=data.user}
+ if(u){db=mk(t);
+  const[{data:p},{data:ad}]=await Promise.all([db.from('profiles').select('username,avatar_url').eq('id',u.id).maybeSingle(),db.from('admins').select('user_id').eq('user_id',u.id).maybeSingle()]);
+  user={id:u.id,name:p?.username||u.user_metadata?.username||u.email?.split('@')[0]||'ผู้ใช้',av:p?.avatar_url||''};isAdmin=!!ad}
+ else if(t)drop();
  draw();load();autoplay()})();
 /* ---- หน้าหลัก ---- */
 function draw(){$('#app').innerHTML=`<div class="wrap"><div class="top"><div class="av">${user.av?`<img src="${esc(user.av)}" alt="">`:esc(user.name.charAt(0).toUpperCase())}</div><div class="pill">${esc(user.name)}</div>${isAdmin?'<button class="add" id="ad" aria-label="เพิ่มวิดีโอ">+</button>':''}</div>
