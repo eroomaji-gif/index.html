@@ -52,6 +52,9 @@ input:focus{border-color:var(--acc)}
 /* แนวนอน: ใช้เต็มความกว้าง ไฮไลท์ 3 ช่อง ตาราง 4 ช่อง */
 @media (orientation:landscape){.wrap{max-width:1400px;padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}.tr .cd{flex-basis:calc((100% - 24px)/3)}.gd{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .pm.big .act{display:none}
+.pm.big video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pm.big .bar{position:absolute;top:0;left:0;right:0;z-index:2;background:linear-gradient(#000b,#0000);padding-top:calc(10px + env(safe-area-inset-top));transition:opacity .25s}
+.pm.big.idle .bar{opacity:0;pointer-events:none}
 </style></head><body><div id="app"></div>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -107,14 +110,19 @@ function play(id){const v=vids.find(x=>x.id===id);if(!v)return;pause=Infinity;co
  $('#lk').onclick=async()=>{if(liked.has(id))return toast('คุณกดไลค์คลิปนี้แล้ว');liked.add(id);v.likes=(v.likes||0)+1;st();
   const r=await db.rpc('video_like',{p_id:id});if(r.error){liked.delete(id);v.likes--;st();return toast('กดไลค์ไม่สำเร็จ: '+r.error.message)}if(r.data!=null){v.likes=r.data;st()}};
  $('#cmb').onclick=()=>comments(m,id);
- const close=()=>{window.Android?.setLandscape?.(false);clearInterval(m.poll);if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});try{screen.orientation.unlock()}catch(e){}vd.pause();m.remove();pause=0;render()};
- $('#px').onclick=close;$('#pf').onclick=async()=>{
-  if(window.Android?.setLandscape){ /* ในแอป: หมุนแนวนอนเฉพาะคลิปแนวนอน */
-   const big=m.classList.toggle('big');$('#pf').textContent=big?'⛶ ย่อ':'⛶ ขยาย';
-   return window.Android.setLandscape(big&&(vd.videoWidth||v.w||0)>(vd.videoHeight||v.h||0))}
-  if(document.fullscreenElement)return document.exitFullscreen();
-  try{if(m.requestFullscreen)await m.requestFullscreen();else if(m.webkitRequestFullscreen)m.webkitRequestFullscreen();else if(vd.webkitEnterFullscreen)return vd.webkitEnterFullscreen()}catch(e){}
+ const close=()=>{clearTimeout(m.idle);window.Android?.setLandscape?.(false);clearInterval(m.poll);if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});try{screen.orientation.unlock()}catch(e){}vd.pause();m.remove();pause=0;render()};
+ $('#px').onclick=close;/* ขยายเต็มจอ: ไม่แตะจอ 2 วินาที ซ่อนแถบคลิป แตะแล้วกลับมา */
+ const wake=()=>{clearTimeout(m.idle);m.classList.remove('idle');vd.controls=true;
+  if(m.classList.contains('big'))m.idle=setTimeout(()=>{m.classList.add('idle');vd.controls=false},2000)};
+ ['pointerdown','pointermove','pointerup','pointercancel'].forEach(ev=>m.addEventListener(ev,wake,true));
+ const setBig=on=>{m.classList.toggle('big',on);$('#pf').textContent=on?'⛶ ย่อ':'⛶ ขยาย';wake();
+  window.Android?.setLandscape?.(on&&(vd.videoWidth||v.w||0)>(vd.videoHeight||v.h||0))};
+ $('#pf').onclick=async()=>{const on=!m.classList.contains('big');setBig(on);
+  if(window.Android?.setLandscape)return; /* ในแอปเต็มจออยู่แล้ว */
+  if(!on){if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});return}
+  try{if(m.requestFullscreen)await m.requestFullscreen();else if(m.webkitRequestFullscreen)m.webkitRequestFullscreen()}catch(e){}
   try{await screen.orientation.lock((vd.videoWidth||v.w||1)>(vd.videoHeight||v.h||0)?'landscape':'portrait')}catch(e){}};
+ m.onfullscreenchange=()=>{if(!document.fullscreenElement&&m.classList.contains('big'))setBig(false)};
  if(isAdmin)$('#pd').onclick=async()=>{if(!confirm('ลบวิดีโอนี้ถาวร?'))return;
   const{error}=await db.from('videos').delete().eq('id',id);if(error)return toast('ลบไม่สำเร็จ: '+error.message);
   await db.storage.from(BUCKET).remove([v.path]);vids=vids.filter(x=>x.id!==id);close();toast('ลบแล้ว')}}
