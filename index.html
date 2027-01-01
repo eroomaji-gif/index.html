@@ -51,6 +51,7 @@ input:focus{border-color:var(--acc)}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#fff;color:#111;padding:9px 16px;border-radius:20px;z-index:99;font-size:14px;max-width:90vw}
 /* แนวนอน: ใช้เต็มความกว้าง ไฮไลท์ 3 ช่อง ตาราง 4 ช่อง */
 @media (orientation:landscape){.wrap{max-width:1400px;padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}.tr .cd{flex-basis:calc((100% - 24px)/3)}.gd{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.pm.big .act{display:none}
 </style></head><body><div id="app"></div>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -59,7 +60,10 @@ let db,user,isAdmin=false,vids=[],liked=new Set(),q='',pause=0,tm;
 const toast=m=>{let t=$('#toast');if(!t){t=document.createElement('div');t.id='toast';document.body.appendChild(t)}t.textContent=m;t.hidden=false;clearTimeout(tm);tm=setTimeout(()=>t.hidden=true,2800)};
 /* ---- ล็อกอิน Google ผ่าน Supabase Auth (ใช้เซสชันเดียวกับเกม: lobby-auth) ---- */
 function loginView(msg){$('#app').innerHTML=`<div class="gate"><div><div class="gi">🎬</div><h2>เข้าสู่ระบบ</h2><p>${esc(msg||'ล็อกอินเพื่อดูคลิป')}</p><button class="pri" id="gb">เข้าสู่ระบบด้วย Google</button></div></div>`;
- $('#gb').onclick=async()=>{const{error}=await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account'}}});if(error)toast('เชื่อมต่อ Google ไม่ได้: '+error.message)}}
+ $('#gb').onclick=async()=>{const app=!!window.Android?.openExternal; /* ในแอป: ล็อกอินในเบราว์เซอร์แล้วกลับมาทาง lobbygame://auth */
+  const{data,error}=await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:app?'lobbygame://auth':location.origin+location.pathname,skipBrowserRedirect:app,queryParams:{prompt:'select_account'}}});
+  if(error)return toast('เชื่อมต่อ Google ไม่ได้: '+error.message);
+  if(app)window.Android.openExternal(data.url)}}
 (async()=>{db=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce',storageKey:'lobby-auth'}});
  const qs=new URLSearchParams(location.search),err=qs.get('error_description')||qs.get('error');
  const{data:{session}}=await db.auth.getSession();
@@ -103,8 +107,11 @@ function play(id){const v=vids.find(x=>x.id===id);if(!v)return;pause=Infinity;co
  $('#lk').onclick=async()=>{if(liked.has(id))return toast('คุณกดไลค์คลิปนี้แล้ว');liked.add(id);v.likes=(v.likes||0)+1;st();
   const r=await db.rpc('video_like',{p_id:id});if(r.error){liked.delete(id);v.likes--;st();return toast('กดไลค์ไม่สำเร็จ: '+r.error.message)}if(r.data!=null){v.likes=r.data;st()}};
  $('#cmb').onclick=()=>comments(m,id);
- const close=()=>{clearInterval(m.poll);if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});try{screen.orientation.unlock()}catch(e){}vd.pause();m.remove();pause=0;render()};
+ const close=()=>{window.Android?.setLandscape?.(false);clearInterval(m.poll);if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});try{screen.orientation.unlock()}catch(e){}vd.pause();m.remove();pause=0;render()};
  $('#px').onclick=close;$('#pf').onclick=async()=>{
+  if(window.Android?.setLandscape){ /* ในแอป: หมุนแนวนอนเฉพาะคลิปแนวนอน */
+   const big=m.classList.toggle('big');$('#pf').textContent=big?'⛶ ย่อ':'⛶ ขยาย';
+   return window.Android.setLandscape(big&&(vd.videoWidth||v.w||0)>(vd.videoHeight||v.h||0))}
   if(document.fullscreenElement)return document.exitFullscreen();
   try{if(m.requestFullscreen)await m.requestFullscreen();else if(m.webkitRequestFullscreen)m.webkitRequestFullscreen();else if(vd.webkitEnterFullscreen)return vd.webkitEnterFullscreen()}catch(e){}
   try{await screen.orientation.lock((vd.videoWidth||v.w||1)>(vd.videoHeight||v.h||0)?'landscape':'portrait')}catch(e){}};
