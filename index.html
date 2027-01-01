@@ -52,7 +52,7 @@ input:focus{border-color:var(--acc)}
 /* แนวนอน: ใช้เต็มความกว้าง ไฮไลท์ 3 ช่อง ตาราง 4 ช่อง */
 @media (orientation:landscape){.wrap{max-width:1400px;padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}.tr .cd{flex-basis:calc((100% - 24px)/3)}.gd{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .pm.big .act{display:none}
-.pm.big video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pm.big video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .pm.big .bar{position:absolute;top:0;left:0;right:0;z-index:2;background:linear-gradient(#000b,#0000);padding-top:calc(10px + env(safe-area-inset-top));transition:opacity .25s}
 .pm.big.idle .bar{opacity:0;pointer-events:none}
 </style></head><body><div id="app"></div>
@@ -111,7 +111,9 @@ function play(id){const v=vids.find(x=>x.id===id);if(!v)return;pause=Infinity;co
   const r=await db.rpc('video_like',{p_id:id});if(r.error){liked.delete(id);v.likes--;st();return toast('กดไลค์ไม่สำเร็จ: '+r.error.message)}if(r.data!=null){v.likes=r.data;st()}};
  $('#cmb').onclick=()=>comments(m,id);
  const close=()=>{clearTimeout(m.idle);window.Android?.setLandscape?.(false);clearInterval(m.poll);if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});try{screen.orientation.unlock()}catch(e){}vd.pause();m.remove();pause=0;render()};
- $('#px').onclick=close;/* ขยายเต็มจอ: ไม่แตะจอ 2 วินาที ซ่อนแถบคลิป แตะแล้วกลับมา */
+ /* ปุ่มย้อนกลับของมือถือ = ปิดคลิป กลับหน้ารวม */
+ history.pushState({clip:id},'');window.onpopstate=()=>{window.onpopstate=null;close()};
+ $('#px').onclick=()=>{$('#px').onclick=null;history.back()};/* ขยายเต็มจอ: ไม่แตะจอ 2 วินาที ซ่อนแถบคลิป แตะแล้วกลับมา */
  const wake=()=>{clearTimeout(m.idle);m.classList.remove('idle');vd.controls=true;
   if(m.classList.contains('big'))m.idle=setTimeout(()=>{m.classList.add('idle');vd.controls=false},2000)};
  ['pointerdown','pointermove','pointerup','pointercancel'].forEach(ev=>m.addEventListener(ev,wake,true));
@@ -125,7 +127,7 @@ function play(id){const v=vids.find(x=>x.id===id);if(!v)return;pause=Infinity;co
  m.onfullscreenchange=()=>{if(!document.fullscreenElement&&m.classList.contains('big'))setBig(false)};
  if(isAdmin)$('#pd').onclick=async()=>{if(!confirm('ลบวิดีโอนี้ถาวร?'))return;
   const{error}=await db.from('videos').delete().eq('id',id);if(error)return toast('ลบไม่สำเร็จ: '+error.message);
-  await db.storage.from(BUCKET).remove([v.path]);vids=vids.filter(x=>x.id!==id);close();toast('ลบแล้ว')}}
+  await db.storage.from(BUCKET).remove([v.path]);vids=vids.filter(x=>x.id!==id);if(m.isConnected)history.back();render();toast('ลบแล้ว')}}
 /* แผงคอมเมนต์เลื่อนขึ้นจากด้านล่าง: ทุกคนเห็น พิมพ์ได้ / แอดมินแตะข้อความแล้วกดลบ */
 function comments(m,id){if(m.querySelector('.cm'))return;const c=document.createElement('div');c.className='cm';let list=[],sel=null;
  c.innerHTML='<div class="ch"><b id="cn"></b><button id="cx">✕</button></div><div class="cl" id="cl"></div><div class="cf"><input id="ci" maxlength="300" placeholder="เพิ่มความคิดเห็น..." autocomplete="off"><button class="pri" id="cs">ส่ง</button></div>';
