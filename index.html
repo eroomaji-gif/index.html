@@ -61,7 +61,7 @@ input:focus{border-color:var(--acc)}
 .pm.big .bar{position:absolute;top:0;left:0;right:0;z-index:2;background:linear-gradient(#000b,#0000);padding-top:calc(10px + env(safe-area-inset-top));transition:opacity .25s}
 .pm.big.idle .bar{opacity:0;pointer-events:none}
 .sb input{padding-right:128px}.sb #qb{right:68px}.sb #pgb{width:62px;color:var(--ink);font-weight:600}
-.pg{position:fixed;inset:0;z-index:50;overflow-y:auto;background:var(--bg);padding:calc(14px + env(safe-area-inset-top)) 14px calc(30px + env(safe-area-inset-bottom))}
+.pg{position:fixed;inset:0;z-index:50;overflow-y:auto;background:var(--bgimg,radial-gradient(120% 60% at 50% 0,#1e2a52,#0000)) center/cover no-repeat var(--bg);padding:calc(14px + env(safe-area-inset-top)) 14px calc(30px + env(safe-area-inset-bottom))}
 .ph{display:flex;align-items:center;gap:10px;margin-bottom:14px}.ph b{flex:1}
 .pl2{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
 .pc{background:var(--card);border-radius:14px;overflow:hidden;cursor:pointer}.pc img{display:block;width:100%;aspect-ratio:1;object-fit:cover}.pc span{display:block;padding:8px 10px;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -149,7 +149,7 @@ function picSheet(){const s=sheet('<h3>เพิ่มรูปภาพ</h3><in
   catch(e){st.textContent='ไม่สำเร็จ: '+(e.message||e);b.disabled=false}}}
 /* ---- พื้นหลังของเว็บ (ใช้ร่วมกันทุกคน) ---- */
 let bg={bg_url:'',bg_path:''};
-function applyBg(r){bg=r||bg;document.body.style.setProperty('--bgimg',bg.bg_url?`linear-gradient(#0b102099,#0b102099),url("${bg.bg_url.replace(/["\\]/g,'')}")`:'none')}
+function applyBg(r){bg=r||bg;document.body.style.setProperty('--bgimg',bg.bg_url?`linear-gradient(#0b102099,#0b102099),url("${bg.bg_url.replace(/["\\]/g,'')}")`:'')}
 async function loadBg(){const{data}=await db.from('clip_settings').select('bg_url,bg_path').eq('id',1).maybeSingle();if(data)applyBg(data)}
 function watchBg(){loadBg();db.channel('clip-bg').on('postgres_changes',{event:'UPDATE',schema:'public',table:'clip_settings'},p=>applyBg(p.new)).subscribe();
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadBg()})}
