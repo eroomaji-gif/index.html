@@ -67,6 +67,24 @@ input:focus{border-color:var(--acc)}
 .pc{background:var(--card);border-radius:14px;overflow:hidden;cursor:pointer}.pc img{display:block;width:100%;aspect-ratio:1;object-fit:cover}.pc span{display:block;padding:8px 10px;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .iv{position:fixed;inset:0;z-index:60;background:#000;display:flex;flex-direction:column}.iv img{flex:1;min-height:0;width:100%;object-fit:contain}.iv .bar b{white-space:normal}
 @media (orientation:landscape){.pl2{grid-template-columns:repeat(4,minmax(0,1fr))}}
+img,video{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
+body{isolation:isolate}body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--bgimg,none) center/cover no-repeat}
+/* คอมเมนต์ธีมขาว ปุ่มลอย */
+.cm{background:#fff;color:#111827;height:72%;border-radius:24px 24px 0 0;animation:cmup .25s ease-out}
+@keyframes cmup{from{transform:translateY(100%)}}
+.cm::before{content:"";width:40px;height:4px;border-radius:4px;background:#d1d5db;margin:8px auto 0;flex:none}
+.cm .ch{border-color:#eef0f4;padding:8px 14px 10px;font-size:17px}
+.cm .ch button,.cm .cf button{background:#fff;color:#111827;border:0;border-radius:50%;width:44px;height:44px;padding:0;flex:none;box-shadow:0 4px 12px #0f172a2e,0 1px 3px #0f172a1f}
+.cm button:active{transform:translateY(2px);box-shadow:0 1px 3px #0f172a2e}
+.cm .cl{background:#fff}.cm .av{background:#f1f5f9;color:#334155}.cm .cb small{color:#6b7280}.cm .empty{color:#9ca3af}
+.cm .cb p{display:table;background:#f3f4f6;padding:8px 12px;border-radius:4px 16px 16px 16px;margin-top:4px}
+.cm .cb .ci{display:block;max-width:70%;max-height:220px;margin-top:6px;border-radius:14px;box-shadow:0 3px 10px #0f172a26;cursor:pointer}
+.cm .cb .d{background:#fff;color:#dc2626;box-shadow:0 3px 10px #0f172a26}
+.cm .pv{display:flex;align-items:flex-start;gap:8px;padding:10px 14px 0;border-top:1px solid #eef0f4}.cm .pv[hidden]{display:none}
+.cm .pv img{height:84px;max-width:60%;object-fit:cover;border-radius:12px;box-shadow:0 3px 10px #0f172a26}.cm .pv button{width:30px;height:30px;border:0;border-radius:50%;padding:0;background:#fff;color:#111827;box-shadow:0 3px 10px #0f172a33}
+.cm .cf{align-items:center;border-color:#eef0f4}
+.cm .cf input[type=text]{min-width:0;height:44px;background:#f3f4f6;color:#111827;border:0;border-radius:22px;padding:0 16px}
+.cm .cf #ca{font-size:26px}.cm .cf #cs{background:#fbbf24;font-size:18px}.cm .cf #cs:disabled{opacity:.5}
 </style></head><body><div id="app"></div>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -80,6 +98,7 @@ function loginView(msg){$('#app').innerHTML=`<div class="gate"><div><div class="
   if(error)return toast('เชื่อมต่อ Google ไม่ได้: '+error.message);
   if(app)window.Android.openExternal(data.url)}}
 (async()=>{db=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce',storageKey:'lobby-auth'}});
+ watchBg();
  const qs=new URLSearchParams(location.search),err=qs.get('error_description')||qs.get('error');
  const{data:{session}}=await db.auth.getSession();
  if(!session)return loginView(err&&'เข้าสู่ระบบไม่สำเร็จ: '+err);
@@ -91,6 +110,8 @@ function loginView(msg){$('#app').innerHTML=`<div class="gate"><div><div class="
 /* ปุ่มย้อนกลับของมือถือ ปิดทีละชั้น */
 const backs=[],openLayer=f=>{backs.push(f);history.pushState({l:backs.length},'')};
 window.onpopstate=()=>backs.pop()?.();
+/* กันกดค้าง/ลากเพื่อบันทึกรูปหรือคลิป */
+['contextmenu','dragstart'].forEach(ev=>document.addEventListener(ev,e=>{if(e.target.closest('img,video'))e.preventDefault()}));
 /* ---- หน้ารูป ---- */
 let pics=[];
 function gallery(){if($('.pg'))return;const g=document.createElement('div');g.className='pg';
@@ -112,7 +133,8 @@ function viewPic(id){const x=pics.find(a=>a.id===id);if(!x)return;const m=docume
 /* ---- แอดมิน: เลือกชนิดที่จะอัปโหลด ---- */
 function sheet(html){const s=document.createElement('div');s.className='sh';s.innerHTML='<div>'+html+'<button id="vx">ยกเลิก</button></div>';
  document.body.appendChild(s);s.onclick=e=>{if(e.target===s)s.remove()};$('#vx').onclick=()=>s.remove();return s}
-function chooseAdd(){const s=sheet('<h3>จะอัปโหลดอะไร</h3><button class="pri" id="cv">🎬 วิดีโอ</button><button class="pri" id="cp">🖼 รูปภาพ</button>');
+function chooseAdd(){const s=sheet('<h3>จะอัปโหลดอะไร</h3><button class="pri" id="cv">🎬 วิดีโอ</button><button class="pri" id="cp">🖼 รูปภาพ</button><button class="pri" id="cb">🎨 เปลี่ยนพื้นหลัง</button>');
+ $('#cb').onclick=()=>{s.remove();bgSheet()};
  $('#cv').onclick=()=>{s.remove();addSheet()};$('#cp').onclick=()=>{s.remove();picSheet()}}
 function picSheet(){const s=sheet('<h3>เพิ่มรูปภาพ</h3><input id="if" type="file" accept="image/*"><input id="it" placeholder="หัวข้อ / ข้อความข่าว (ไม่ใส่ก็ได้)" maxlength="200"><p id="is"></p><button class="pri" id="ig">เพิ่มรูป</button>');
  $('#ig').onclick=async()=>{const f=$('#if').files[0],t=$('#it').value.trim(),st=$('#is'),b=$('#ig');
@@ -125,6 +147,25 @@ function picSheet(){const s=sheet('<h3>เพิ่มรูปภาพ</h3><in
    if(error){await db.storage.from(BUCKET).remove([path]);throw error}
    s.remove();toast('เพิ่มรูปแล้ว');if($('.pg'))loadPics();else gallery()}
   catch(e){st.textContent='ไม่สำเร็จ: '+(e.message||e);b.disabled=false}}}
+/* ---- พื้นหลังของเว็บ (ใช้ร่วมกันทุกคน) ---- */
+let bg={bg_url:'',bg_path:''};
+function applyBg(r){bg=r||bg;document.body.style.setProperty('--bgimg',bg.bg_url?`linear-gradient(#0b102099,#0b102099),url("${bg.bg_url.replace(/["\\]/g,'')}")`:'none')}
+async function loadBg(){const{data}=await db.from('clip_settings').select('bg_url,bg_path').eq('id',1).maybeSingle();if(data)applyBg(data)}
+function watchBg(){loadBg();db.channel('clip-bg').on('postgres_changes',{event:'UPDATE',schema:'public',table:'clip_settings'},p=>applyBg(p.new)).subscribe();
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadBg()})}
+async function saveBg(url,path){const old=bg.bg_path,{data,error}=await db.from('clip_settings').update({bg_url:url,bg_path:path}).eq('id',1).select('bg_url,bg_path').single();
+ if(error)throw error;applyBg(data);if(old&&old!==path)await db.storage.from(BUCKET).remove([old])}
+function bgSheet(){const s=sheet('<h3>เปลี่ยนพื้นหลัง</h3><input id="bf" type="file" accept="image/*"><p id="bs"></p><button class="pri" id="bv">บันทึก</button><button id="br">ใช้พื้นหลังเดิม</button>'),st=$('#bs');
+ $('#bv').onclick=async()=>{const f=$('#bf').files[0],b=$('#bv');if(!f||!f.type.startsWith('image/'))return st.textContent='เลือกไฟล์รูปก่อน';
+  b.disabled=true;st.textContent='กำลังอัปโหลด...';
+  try{const path='bg-'+Date.now(),up=await db.storage.from(BUCKET).upload(path,f,{contentType:f.type});if(up.error)throw up.error;
+   try{await saveBg(db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl,path)}catch(e){await db.storage.from(BUCKET).remove([path]);throw e}
+   s.remove();toast('เปลี่ยนพื้นหลังแล้ว')}
+  catch(e){st.textContent='ไม่สำเร็จ: '+(e.message||e);b.disabled=false}};
+ $('#br').onclick=async()=>{try{await saveBg('','');s.remove();toast('กลับเป็นพื้นหลังเดิมแล้ว')}catch(e){st.textContent='ไม่สำเร็จ: '+(e.message||e)}}}
+/* ดูรูปคอมเมนต์เต็มจอ */
+function zoom(src){const v=document.createElement('div');v.className='iv';v.innerHTML=`<img src="${esc(src)}" alt=""><div class="bar"><button id="zx">✕</button><b></b></div>`;
+ document.body.appendChild(v);openLayer(()=>v.remove());v.querySelector('#zx').onclick=e=>{e.target.onclick=null;history.back()}}
 /* ---- หน้าหลัก ---- */
 function draw(){$('#app').innerHTML=`<div class="wrap"><div class="top"><div class="av">${user.av?`<img src="${esc(user.av)}" alt="">`:esc(user.name.charAt(0).toUpperCase())}</div><div class="pill">${esc(user.name)}</div>${isAdmin?'<button class="add" id="ad" aria-label="เพิ่มวิดีโอ">+</button>':''}<button id="out">ออก</button></div>
 <div class="sb"><input id="q" placeholder="ค้นหาชื่อคลิป" enterkeyhint="search" autocomplete="off"><button id="qb" aria-label="ค้นหา"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button><button id="pgb">รูป</button></div>
@@ -187,17 +228,35 @@ function play(id){const v=vids.find(x=>x.id===id);if(!v)return;pause=Infinity;co
   await db.storage.from(BUCKET).remove([v.path]);vids=vids.filter(x=>x.id!==id);if(m.isConnected)history.back();render();toast('ลบแล้ว')}}
 /* แผงคอมเมนต์เลื่อนขึ้นจากด้านล่าง: ทุกคนเห็น พิมพ์ได้ / แอดมินแตะข้อความแล้วกดลบ */
 function comments(m,id){if(m.querySelector('.cm'))return;const c=document.createElement('div');c.className='cm';let list=[],sel=null;
- c.innerHTML='<div class="ch"><b id="cn"></b><button id="cx">✕</button></div><div class="cl" id="cl"></div><div class="cf"><input id="ci" maxlength="300" placeholder="เพิ่มความคิดเห็น..." autocomplete="off"><button class="pri" id="cs">ส่ง</button></div>';
+ c.innerHTML='<div class="ch"><b id="cn"></b><button id="cx">✕</button></div><div class="cl" id="cl"></div><div class="pv" id="pv" hidden><img id="pvi" alt=""><button id="pvx" aria-label="เอารูปออก">✕</button></div><div class="cf"><button id="ca" aria-label="เพิ่มรูป">+</button><input id="cfi" type="file" accept="image/*" hidden><input id="ci" type="text" maxlength="300" placeholder="เพิ่มความคิดเห็น..." autocomplete="off"><button id="cs" aria-label="ส่ง">➤</button></div>';
  m.appendChild(c);
- const draw=()=>{$('#cn').textContent='ความคิดเห็น '+list.length;$('#cl').innerHTML=list.map(x=>`<div class="ct" data-id="${x.id}"><div class="av">${x.avatar_url?`<img src="${esc(x.avatar_url)}" alt="">`:esc((x.username||'?').charAt(0).toUpperCase())}</div><div class="cb"><small>${esc(x.username||'ผู้ใช้')} · ${ago(x.created_at)}</small><p>${esc(x.body)}</p>${isAdmin&&sel===x.id?`<button class="d" data-del="${x.id}">ลบข้อความนี้</button>`:''}</div></div>`).join('')||'<p class="empty">ยังไม่มีความคิดเห็น เป็นคนแรกเลย</p>'};
- const ld=async()=>{const{data}=await db.from('video_comments').select('*').eq('video_id',id).order('created_at',{ascending:false}).limit(200);if(data){list=data;draw()}};
+ const draw=()=>{$('#cn').textContent='ความคิดเห็น '+list.length;$('#cl').innerHTML=list.map(x=>`<div class="ct" data-id="${x.id}"><div class="av">${x.avatar_url?`<img src="${esc(x.avatar_url)}" alt="">`:esc((x.username||'?').charAt(0).toUpperCase())}</div><div class="cb"><small>${esc(x.username||'ผู้ใช้')} · ${ago(x.created_at)}</small>${x.body?`<p>${esc(x.body)}</p>`:''}${x.image_url?`<img class="ci" src="${esc(x.image_url)}" alt="รูปในความคิดเห็น">`:''}${isAdmin&&sel===x.id?`<button class="d" data-del="${x.id}">ลบข้อความนี้</button>`:''}</div></div>`).join('')||'<p class="empty">ยังไม่มีความคิดเห็น เป็นคนแรกเลย</p>'};
+ const ld=async()=>{const{data}=await db.from('video_comments').select('*').eq('video_id',id).order('created_at',{ascending:false}).limit(200);if(data&&JSON.stringify(data)!==JSON.stringify(list)){list=data;draw()}};
+ draw();
  ld();m.poll=setInterval(ld,6000);
- $('#cx').onclick=()=>{clearInterval(m.poll);c.remove()};
- $('#cs').onclick=async()=>{const b=$('#ci').value.trim();if(!b)return;$('#ci').value='';
-  const{error}=await db.from('video_comments').insert({video_id:id,username:user.name,avatar_url:user.av||null,body:b});if(error)return toast('ส่งไม่สำเร็จ: '+error.message);ld()};
+ openLayer(()=>{clearInterval(m.poll);clearPic();c.remove()});
+ $('#cx').onclick=()=>{$('#cx').onclick=null;history.back()};
+ let pic=null;
+ function clearPic(){if(pic)URL.revokeObjectURL($('#pvi').src);pic=null;$('#pv').hidden=true;$('#cfi').value=''}
+ $('#ca').onclick=()=>$('#cfi').click();$('#pvx').onclick=clearPic;
+ $('#cfi').onchange=()=>{const f=$('#cfi').files[0];if(!f)return;if(!f.type.startsWith('image/'))return toast('เลือกได้เฉพาะรูปภาพ');
+  clearPic();pic=f;$('#pvi').src=URL.createObjectURL(f);$('#pv').hidden=false};
+ /* ย่อรูปก่อนส่ง ด้านยาวไม่เกิน 1600px */
+ const shrink=async f=>{const im=await createImageBitmap(f),k=Math.min(1,1600/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);
+  const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.drawImage(im,0,0,cv.width,cv.height);return new Promise((ok,no)=>cv.toBlob(b=>b?ok(b):no(new Error('อ่านรูปไม่ได้')),'image/jpeg',.85))};
+ $('#cs').onclick=async()=>{const b=$('#ci').value.trim(),f=pic,btn=$('#cs');if((!b&&!f)||btn.disabled)return;btn.disabled=true;
+  let path=null,image_url=null;
+  try{if(f){path=user.id+'/'+Date.now()+'.jpg';const up=await db.storage.from('comment-images').upload(path,await shrink(f),{contentType:'image/jpeg'});
+     if(up.error){path=null;throw up.error}image_url=db.storage.from('comment-images').getPublicUrl(path).data.publicUrl}
+   const{error}=await db.from('video_comments').insert({video_id:id,username:user.name,avatar_url:user.av||null,body:b,image_url});if(error)throw error;
+   $('#ci')&&($('#ci').value='');if(c.isConnected)clearPic();ld()}
+  catch(e){if(path)await db.storage.from('comment-images').remove([path]);toast('ส่งไม่สำเร็จ: '+(e.message||e))}
+  btn.disabled=false};
  $('#ci').onkeydown=e=>{if(e.key==='Enter')$('#cs').click()};
  $('#cl').onclick=async e=>{const d=e.target.closest('[data-del]');
-  if(d){if(!confirm('ลบข้อความนี้?'))return;const{error}=await db.from('video_comments').delete().eq('id',d.dataset.del);if(error)return toast('ลบไม่สำเร็จ: '+error.message);sel=null;return ld()}
+  if(d){if(!confirm('ลบข้อความนี้?'))return;const{error}=await db.from('video_comments').delete().eq('id',d.dataset.del);if(error)return toast('ลบไม่สำเร็จ: '+error.message);
+   const u=list.find(x=>x.id===d.dataset.del)?.image_url,i=u?u.indexOf('/comment-images/'):-1;if(i>0)await db.storage.from('comment-images').remove([u.slice(i+16)]);sel=null;return ld()}
+  const pi=e.target.closest('img.ci');if(pi)return zoom(pi.src);
   const k=e.target.closest('.ct');if(isAdmin&&k){sel=sel===k.dataset.id?null:k.dataset.id;draw()}}}
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)try{screen.orientation.unlock()}catch(e){}});
 /* ---- แอดมิน: เพิ่มวิดีโอ ---- */
